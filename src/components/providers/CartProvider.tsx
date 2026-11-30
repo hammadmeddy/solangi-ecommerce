@@ -17,6 +17,14 @@ import {
   type CartLine,
   type PlacedOrder,
 } from "@/lib/cart";
+import {
+  CART_OWNER_KEY,
+  decodeOwner,
+  encodeOwner,
+  planSignedInSync,
+  planSignedOutSync,
+  type LocalCart,
+} from "@/lib/cart-sync";
 import type { DemoProduct } from "@/lib/products";
 import { apiGet, apiPost, apiSend } from "@/lib/api-client";
 import { useAuth } from "./AuthProvider";
@@ -53,17 +61,24 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function mergeLines(a: CartLine[], b: CartLine[]): CartLine[] {
-  const map = new Map<string, CartLine>();
-  for (const line of [...a, ...b]) {
-    const prev = map.get(line.productId);
-    if (!prev) {
-      map.set(line.productId, { ...line });
-      continue;
-    }
-    map.set(line.productId, { ...prev, qty: prev.qty + line.qty });
+function readLocalCart(): LocalCart {
+  let owner: string | null | undefined;
+  try {
+    owner = decodeOwner(localStorage.getItem(CART_OWNER_KEY));
+  } catch {
+    owner = undefined;
   }
-  return [...map.values()];
+  return { lines: readJson<CartLine[]>(CART_STORAGE_KEY, []), owner };
+}
+
+/** Save the browser cart and whose it is (null = guest). */
+function writeLocalCart(lines: CartLine[], owner: string | null) {
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(lines));
+    localStorage.setItem(CART_OWNER_KEY, encodeOwner(owner));
+  } catch {
+    /* ignore */
+  }
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
@@ -71,26 +86,48 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [placedOrders, setPlacedOrders] = useState<PlacedOrder[]>([]);
-  const syncing = useRef(false);
   const userId = user?.id ?? user?.phone ?? null;
+  const userIdRef = useRef(userId);
+  /** Latest cart waiting to be saved; only the newest one is sent. */
+  const pending = useRef<{ userId: string; lines: CartLine[] } | null>(null);
+  const pushing = useRef(false);
 
-  const persistLocal = useCallback((next: CartLine[]) => {
-    setLines(next);
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const pushServer = useCallback(async (next: CartLine[]) => {
-    if (!userId) return;
-    try {
-      await apiSend("PUT", "/api/cart", { lines: next });
-    } catch {
-      /* keep local cart if API down */
-    }
+  useEffect(() => {
+    userIdRef.current = userId;
   }, [userId]);
+
+  const persistLocal = useCallback(
+    (next: CartLine[]) => {
+      setLines(next);
+      writeLocalCart(next, userId);
+    },
+    [userId],
+  );
+
+  const pushServer = useCallback(
+    (next: CartLine[]) => {
+      if (!userId) return;
+      pending.current = { userId, lines: next };
+      if (pushing.current) return;
+      pushing.current = true;
+      void (async () => {
+        while (pending.current) {
+          const job = pending.current;
+          pending.current = null;
+          // The PUT goes to whoever's session cookie is current: drop saves
+          // queued for an account that has since signed out or switched.
+          if (job.userId !== userIdRef.current) continue;
+          try {
+            await apiSend("PUT", "/api/cart", { lines: job.lines });
+          } catch {
+            /* keep local cart if API down */
+          }
+        }
+        pushing.current = false;
+      })();
+    },
+    [userId],
+  );
 
   const refreshOrders = useCallback(async () => {
     if (!userId) {
@@ -115,26 +152,45 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     (async () => {
-      const localLines = readJson<CartLine[]>(CART_STORAGE_KEY, []);
+      const local = readLocalCart();
       if (!userId) {
-        if (!cancelled) {
-          setLines(localLines);
-          setPlacedOrders(readJson<PlacedOrder[]>(PLACED_ORDERS_KEY, []));
-          setReady(true);
+        const { lines: guestLines, wasSignedIn } = planSignedOutSync(local);
+        if (cancelled) return;
+        if (wasSignedIn) {
+          // Signed out (or the session ended): don't leave this account's cart
+          // or orders behind for the next person on this browser.
+          try {
+            localStorage.removeItem(PLACED_ORDERS_KEY);
+          } catch {
+            /* ignore */
+          }
         }
+        setLines(guestLines);
+        writeLocalCart(guestLines, null);
+        setPlacedOrders(readJson<PlacedOrder[]>(PLACED_ORDERS_KEY, []));
+        setReady(true);
         return;
       }
 
       try {
         const data = await apiGet<{ lines: CartLine[] }>("/api/cart");
-        const merged = mergeLines(localLines, data.lines || []);
+        const serverLines = data.lines || [];
+        const plan = planSignedInSync(local, userId, serverLines);
         if (cancelled) return;
-        persistLocal(merged);
-        if (JSON.stringify(merged) !== JSON.stringify(data.lines || [])) {
-          await pushServer(merged);
+        if (plan.pushToServer) {
+          await apiSend("PUT", "/api/cart", { lines: plan.lines });
         }
+        if (cancelled) return;
+        // From here on the browser copy mirrors this account, so it is never merged again.
+        setLines(plan.lines);
+        writeLocalCart(plan.lines, userId);
       } catch {
-        if (!cancelled) persistLocal(localLines);
+        // Server unreachable: show what this browser has, but never another
+        // account's items, and leave the owner as-is so a guest cart still
+        // merges once the server is back.
+        if (!cancelled) {
+          setLines(local.owner === userId || typeof local.owner !== "string" ? local.lines : []);
+        }
       }
 
       if (!cancelled) {
@@ -146,23 +202,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [authReady, userId, persistLocal, pushServer, refreshOrders]);
+  }, [authReady, userId, refreshOrders]);
 
   const applyLines = useCallback(
     (updater: (prev: CartLine[]) => CartLine[]) => {
       setLines((prev) => {
         const next = updater(prev);
-        try {
-          localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          /* ignore */
-        }
-        if (userId && !syncing.current) {
-          syncing.current = true;
-          void pushServer(next).finally(() => {
-            syncing.current = false;
-          });
-        }
+        writeLocalCart(next, userId);
+        pushServer(next);
         return next;
       });
     },
