@@ -37,6 +37,7 @@ type CartContextValue = {
     customerName?: string;
     phone?: string;
     couponCode?: string;
+    useWallet?: boolean;
   }) => Promise<PlacedOrder>;
   refreshOrders: () => Promise<void>;
 };
@@ -221,13 +222,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [persistLocal, userId]);
 
   const placeOrder = useCallback(
-    async (input: { addressLabel: string; customerName?: string; phone?: string; couponCode?: string }) => {
+    async (input: {
+      addressLabel: string;
+      customerName?: string;
+      phone?: string;
+      couponCode?: string;
+      useWallet?: boolean;
+    }) => {
       const res = await apiPost<{ order: PlacedOrder }>("/api/orders", {
         addressLabel: input.addressLabel,
         customerName: input.customerName,
         phone: input.phone,
         payment: "COD",
         couponCode: input.couponCode || undefined,
+        useWallet: input.useWallet || undefined,
         lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
       });
       const order = res.order;

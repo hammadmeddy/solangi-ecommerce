@@ -382,8 +382,16 @@
       "return_update": "Return for order {order}: {status}",
       "ticket_reply": "Support replied to {ticket}: {subject}",
       "review_approved": "Your review of {product} is now published.",
-      "review_rejected": "Your review of {product} wasn't published."
-    }
+      "review_rejected": "Your review of {product} wasn't published.",
+      "wallet_credit": "{amount} was added to your wallet.",
+      "return_refunded_wallet": "Refund for order {order}: {amount} added to your wallet.",
+      "withdrawal_paid": "Withdrawal {id} of {amount} has been sent to your account.",
+      "withdrawal_rejected": "Withdrawal {id} wasn't paid. {amount} is back in your wallet."
+    },
+    "navWallet": "Wallet",
+    "paidFromWallet": "Paid from wallet",
+    "cashOnDelivery": "Cash on delivery",
+    "toWallet": "added to your wallet"
   },
   "Seller": {
     "eyebrow": "Seller portal",
@@ -572,7 +580,10 @@
     "couponApply": "Apply",
     "couponRemove": "Remove",
     "couponInvalid": "This coupon code isn't valid",
-    "discount": "Discount"
+    "discount": "Discount",
+    "useWallet": "Use my wallet balance ({amount})",
+    "walletPays": "{amount} will be paid from your wallet",
+    "payOnDelivery": "Pay on delivery"
   },
   "Admin": {
     "loginTitle": "Admin access",
@@ -890,7 +901,49 @@
     "rQty": "Sold",
     "rRevenue": "Revenue",
     "rCustomer": "Customer",
-    "rSpent": "Spent"
+    "rSpent": "Spent",
+    "navWallets": "Wallets",
+    "search": "Search",
+    "queueWithdrawals": "Withdrawals",
+    "queueWithdrawalsBody": "Customers waiting for wallet money to be sent.",
+    "walletsTitle": "Wallets & withdrawals",
+    "walletsSub": "Customer wallet balances, manual credits and withdrawal requests.",
+    "walletsLoadFailed": "Couldn't load wallets.",
+    "walletTotal": "Total in wallets",
+    "walletTotalHint": "What Solangi currently owes customers",
+    "walletPending": "Waiting to be sent",
+    "walletPendingHint": "{n, plural, one {# request} other {# requests}}",
+    "tabWithdrawals": "Withdrawals",
+    "tabBalances": "Balances",
+    "withdrawalsEmpty": "No withdrawals here.",
+    "withdrawalsHow": "Send the money from Solangi's JazzCash, Easypaisa or bank account, then click Mark paid and enter the transfer reference. Rejecting puts the money back in the customer's wallet.",
+    "withdrawalPaidPrompt": "After sending {amount} to {account}, enter the transfer reference:",
+    "withdrawalRejectPrompt": "Why can't this be paid? The customer will see this, and the money returns to their wallet.",
+    "withdrawalSaved": "Withdrawal updated",
+    "withdrawalSaveFailed": "Couldn't update the withdrawal.",
+    "walletSearch": "Search customers by name, phone or email",
+    "walletNoHolders": "No customer has money in their wallet. Search to credit someone.",
+    "walletNoMatch": "No customers match.",
+    "walletBack": "All wallets",
+    "adjustType": "Type",
+    "adjustCredit": "Add money",
+    "adjustDebit": "Remove money",
+    "adjustAmount": "Amount (PKR)",
+    "adjustReason": "Reason (the customer sees this)",
+    "adjustReasonHint": "e.g. Goodwill credit for late delivery",
+    "walletAdjusted": "Wallet updated",
+    "walletAdjustFailed": "Couldn't update the wallet.",
+    "refundToWallet": "Refund to wallet ({amount})",
+    "confirmRefundWallet": "Add {amount} to the customer's wallet for order {order}? This happens immediately.",
+    "refundedToWallet": "refunded to wallet",
+    "refundedByHand": "refunded by hand",
+    "minWithdrawalTitle": "Minimum withdrawal",
+    "minWithdrawalBody": "Customers can only request a withdrawal once their wallet has at least this much.",
+    "rWalletPaid": "Paid from wallets",
+    "rWithdrawalsPaid": "Withdrawals sent",
+    "rWithdrawalCount": "{n} withdrawals",
+    "rWalletBalances": "In wallets now",
+    "rWalletBalancesHint": "Owed to customers today"
   },
   "ModeShop": {
     "home": "Home",
@@ -1000,7 +1053,8 @@
       "order_cancelled": "Cancelled an order",
       "return_requested": "Requested a return",
       "ticket_opened": "Opened a support request",
-      "review": "Wrote a review"
+      "review": "Wrote a review",
+      "withdrawal_requested": "Requested a withdrawal"
     },
     "deleteTitle": "Delete account",
     "deleteBody": "This removes your name, contact details, addresses and wishlist. Past orders stay in our records without your details. It can't be undone.",
@@ -1008,5 +1062,51 @@
     "deleteButton": "Delete my account",
     "deleted": "Your account has been deleted.",
     "deleteNotCustomer": "Seller and admin accounts are closed by Solangi support. Open a help request."
+  },
+  "Wallet": {
+    "title": "Wallet",
+    "sub": "Refunds and credits from Solangi. Spend them at checkout or withdraw them.",
+    "balance": "Available balance",
+    "balanceHint": "Use it at checkout, or withdraw to JazzCash, Easypaisa or your bank.",
+    "withdraw": "Withdraw",
+    "withdrawOpen": "You have a withdrawal waiting. You can request another once it is paid.",
+    "withdrawMin": "You can withdraw once your balance reaches {amount}.",
+    "withdrawTitle": "Withdraw money",
+    "amount": "Amount (PKR)",
+    "method": "Send to",
+    "methods": {
+      "jazzcash": "JazzCash",
+      "easypaisa": "Easypaisa",
+      "bank": "Bank account"
+    },
+    "accountTitle": "Account holder name",
+    "mobileAccountLabel": "Mobile account number",
+    "ibanLabel": "IBAN or account number",
+    "bankName": "Bank name",
+    "withdrawNote": "The amount leaves your wallet now. Solangi sends it to this account, usually within 2 working days. If it can't be sent, it comes back to your wallet.",
+    "withdrawSubmit": "Request withdrawal",
+    "withdrawRequested": "Withdrawal requested",
+    "withdrawRequestedDetail": "We'll let you know when it's sent.",
+    "failed": "Couldn't request the withdrawal. Please try again.",
+    "withdrawalsTitle": "Withdrawals",
+    "wStatus": {
+      "requested": "Waiting",
+      "paid": "Sent",
+      "rejected": "Not paid"
+    },
+    "reference": "Reference",
+    "historyTitle": "History",
+    "historyEmpty": "No wallet activity yet.",
+    "balanceAfter": "Balance",
+    "kind": {
+      "refund": "Return refund",
+      "order_payment": "Paid for order",
+      "order_refund": "Cancelled order refund",
+      "withdrawal": "Withdrawal",
+      "withdrawal_reversal": "Withdrawal returned",
+      "admin_credit": "Credit from Solangi",
+      "admin_debit": "Adjustment by Solangi"
+    },
+    "how": "Your wallet holds money Solangi owes you, such as refunds. It isn't a bank account and doesn't earn profit."
   }
 }

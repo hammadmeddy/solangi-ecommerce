@@ -382,8 +382,16 @@
       "return_update": "آرڈر {order} کی واپسی: {status}",
       "ticket_reply": "سپورٹ نے {ticket} کا جواب دیا: {subject}",
       "review_approved": "{product} پر آپ کا ریویو شائع ہو گیا۔",
-      "review_rejected": "{product} پر آپ کا ریویو شائع نہیں ہوا۔"
-    }
+      "review_rejected": "{product} پر آپ کا ریویو شائع نہیں ہوا۔",
+      "wallet_credit": "{amount} آپ کے والٹ میں شامل کر دیے گئے۔",
+      "return_refunded_wallet": "آرڈر {order} کی واپسی: {amount} آپ کے والٹ میں شامل۔",
+      "withdrawal_paid": "{amount} کی رقم نکلوانے کی درخواست {id} آپ کے اکاؤنٹ میں بھیج دی گئی۔",
+      "withdrawal_rejected": "درخواست {id} ادا نہیں ہوئی۔ {amount} آپ کے والٹ میں واپس آ گئے۔"
+    },
+    "navWallet": "والٹ",
+    "paidFromWallet": "والٹ سے ادا",
+    "cashOnDelivery": "کیش آن ڈیلیوری",
+    "toWallet": "آپ کے والٹ میں شامل"
   },
   "Seller": {
     "eyebrow": "فروشندہ پورٹل",
@@ -572,7 +580,10 @@
     "couponApply": "لگائیں",
     "couponRemove": "ہٹائیں",
     "couponInvalid": "یہ کوپن کوڈ درست نہیں",
-    "discount": "رعایت"
+    "discount": "رعایت",
+    "useWallet": "میرا والٹ بیلنس استعمال کریں ({amount})",
+    "walletPays": "{amount} آپ کے والٹ سے ادا ہوں گے",
+    "payOnDelivery": "ڈیلیوری پر ادائیگی"
   },
   "Admin": {
     "loginTitle": "ایڈمن رسائی",
@@ -890,7 +901,49 @@
     "rQty": "فروخت شدہ",
     "rRevenue": "آمدنی",
     "rCustomer": "کسٹمر",
-    "rSpent": "خرچ"
+    "rSpent": "خرچ",
+    "navWallets": "والٹس",
+    "search": "تلاش",
+    "queueWithdrawals": "رقم نکلوانا",
+    "queueWithdrawalsBody": "کسٹمرز جو والٹ کی رقم بھیجے جانے کے منتظر ہیں۔",
+    "walletsTitle": "والٹس اور رقم نکلوانا",
+    "walletsSub": "کسٹمرز کے والٹ بیلنس، دستی کریڈٹ اور رقم نکلوانے کی درخواستیں۔",
+    "walletsLoadFailed": "والٹس لوڈ نہیں ہو سکے۔",
+    "walletTotal": "والٹس میں کل رقم",
+    "walletTotalHint": "جو سولانگی پر کسٹمرز کی واجب ہے",
+    "walletPending": "بھیجنا باقی",
+    "walletPendingHint": "{n} درخواستیں",
+    "tabWithdrawals": "درخواستیں",
+    "tabBalances": "بیلنس",
+    "withdrawalsEmpty": "یہاں کوئی درخواست نہیں۔",
+    "withdrawalsHow": "سولانگی کے JazzCash، Easypaisa یا بینک اکاؤنٹ سے رقم بھیجیں، پھر 'ادا شدہ' پر کلک کر کے ٹرانسفر حوالہ درج کریں۔ مسترد کرنے پر رقم کسٹمر کے والٹ میں واپس چلی جاتی ہے۔",
+    "withdrawalPaidPrompt": "{account} پر {amount} بھیجنے کے بعد ٹرانسفر حوالہ درج کریں:",
+    "withdrawalRejectPrompt": "یہ کیوں ادا نہیں ہو سکتی؟ کسٹمر یہ دیکھے گا اور رقم اس کے والٹ میں واپس جائے گی۔",
+    "withdrawalSaved": "درخواست اپ ڈیٹ ہو گئی",
+    "withdrawalSaveFailed": "درخواست اپ ڈیٹ نہیں ہو سکی۔",
+    "walletSearch": "نام، فون یا ای میل سے کسٹمر تلاش کریں",
+    "walletNoHolders": "کسی کسٹمر کے والٹ میں رقم نہیں۔ کریڈٹ دینے کے لیے تلاش کریں۔",
+    "walletNoMatch": "کوئی کسٹمر نہیں ملا۔",
+    "walletBack": "تمام والٹس",
+    "adjustType": "قسم",
+    "adjustCredit": "رقم شامل کریں",
+    "adjustDebit": "رقم نکالیں",
+    "adjustAmount": "رقم (روپے)",
+    "adjustReason": "وجہ (کسٹمر دیکھے گا)",
+    "adjustReasonHint": "مثلاً تاخیر سے ڈیلیوری پر خیرسگالی کریڈٹ",
+    "walletAdjusted": "والٹ اپ ڈیٹ ہو گیا",
+    "walletAdjustFailed": "والٹ اپ ڈیٹ نہیں ہو سکا۔",
+    "refundToWallet": "والٹ میں واپس ({amount})",
+    "confirmRefundWallet": "آرڈر {order} کے لیے کسٹمر کے والٹ میں {amount} شامل کریں؟ یہ فوراً ہو جائے گا۔",
+    "refundedToWallet": "والٹ میں واپس کی گئی",
+    "refundedByHand": "دستی طور پر واپس کی گئی",
+    "minWithdrawalTitle": "کم از کم رقم نکلوانا",
+    "minWithdrawalBody": "کسٹمر صرف اس وقت رقم نکلوانے کی درخواست دے سکتے ہیں جب والٹ میں کم از کم اتنی رقم ہو۔",
+    "rWalletPaid": "والٹس سے ادائیگی",
+    "rWithdrawalsPaid": "بھیجی گئی رقم",
+    "rWithdrawalCount": "{n} درخواستیں",
+    "rWalletBalances": "ابھی والٹس میں",
+    "rWalletBalancesHint": "آج کسٹمرز کی واجب رقم"
   },
   "ModeShop": {
     "home": "ہوم",
@@ -1000,7 +1053,8 @@
       "order_cancelled": "آرڈر منسوخ کیا",
       "return_requested": "واپسی کی درخواست دی",
       "ticket_opened": "مدد کی درخواست کھولی",
-      "review": "ریویو لکھا"
+      "review": "ریویو لکھا",
+      "withdrawal_requested": "رقم نکلوانے کی درخواست دی"
     },
     "deleteTitle": "اکاؤنٹ ختم کریں",
     "deleteBody": "اس سے آپ کا نام، رابطے کی تفصیلات، پتے اور وش لسٹ ختم ہو جائیں گے۔ پرانے آرڈرز آپ کی تفصیلات کے بغیر ریکارڈ میں رہیں گے۔ یہ واپس نہیں ہو سکتا۔",
@@ -1008,5 +1062,51 @@
     "deleteButton": "میرا اکاؤنٹ ختم کریں",
     "deleted": "آپ کا اکاؤنٹ ختم کر دیا گیا۔",
     "deleteNotCustomer": "سیلر اور ایڈمن اکاؤنٹس سولانگی سپورٹ بند کرتی ہے۔ مدد کی درخواست کھولیں۔"
+  },
+  "Wallet": {
+    "title": "والٹ",
+    "sub": "سولانگی کی طرف سے واپسی اور کریڈٹ۔ انہیں چیک آؤٹ پر استعمال کریں یا نکلوائیں۔",
+    "balance": "دستیاب بیلنس",
+    "balanceHint": "چیک آؤٹ پر استعمال کریں، یا JazzCash، Easypaisa یا بینک میں نکلوائیں۔",
+    "withdraw": "رقم نکلوائیں",
+    "withdrawOpen": "آپ کی ایک درخواست زیر التوا ہے۔ اس کی ادائیگی کے بعد نئی درخواست دے سکتے ہیں۔",
+    "withdrawMin": "بیلنس {amount} ہونے پر آپ رقم نکلوا سکتے ہیں۔",
+    "withdrawTitle": "رقم نکلوائیں",
+    "amount": "رقم (روپے)",
+    "method": "کہاں بھیجیں",
+    "methods": {
+      "jazzcash": "JazzCash",
+      "easypaisa": "Easypaisa",
+      "bank": "بینک اکاؤنٹ"
+    },
+    "accountTitle": "اکاؤنٹ ہولڈر کا نام",
+    "mobileAccountLabel": "موبائل اکاؤنٹ نمبر",
+    "ibanLabel": "IBAN یا اکاؤنٹ نمبر",
+    "bankName": "بینک کا نام",
+    "withdrawNote": "رقم ابھی آپ کے والٹ سے نکل جائے گی۔ سولانگی اسے عموماً 2 کاروباری دنوں میں اس اکاؤنٹ میں بھیجتا ہے۔ اگر نہ بھیجی جا سکے تو رقم والٹ میں واپس آ جائے گی۔",
+    "withdrawSubmit": "درخواست بھیجیں",
+    "withdrawRequested": "رقم نکلوانے کی درخواست موصول",
+    "withdrawRequestedDetail": "رقم بھیجنے پر ہم آپ کو اطلاع دیں گے۔",
+    "failed": "درخواست نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔",
+    "withdrawalsTitle": "رقم نکلوانے کی درخواستیں",
+    "wStatus": {
+      "requested": "زیر التوا",
+      "paid": "بھیج دی گئی",
+      "rejected": "ادا نہیں ہوئی"
+    },
+    "reference": "حوالہ",
+    "historyTitle": "تاریخچہ",
+    "historyEmpty": "ابھی والٹ میں کوئی سرگرمی نہیں۔",
+    "balanceAfter": "بیلنس",
+    "kind": {
+      "refund": "واپسی کی رقم",
+      "order_payment": "آرڈر کی ادائیگی",
+      "order_refund": "منسوخ آرڈر کی رقم واپس",
+      "withdrawal": "رقم نکلوائی",
+      "withdrawal_reversal": "نکلوائی گئی رقم واپس",
+      "admin_credit": "سولانگی کی طرف سے کریڈٹ",
+      "admin_debit": "سولانگی کی طرف سے کٹوتی"
+    },
+    "how": "آپ کا والٹ وہ رقم رکھتا ہے جو سولانگی پر آپ کی واجب ہے، جیسے واپسی کی رقم۔ یہ بینک اکاؤنٹ نہیں اور اس پر منافع نہیں ملتا۔"
   }
 }

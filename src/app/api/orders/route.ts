@@ -6,6 +6,7 @@ import { commissionPctFor, OrderError, returnWindowDays, toClientOrder } from "@
 import { checkCoupon, claimCoupon, CouponError } from "@/lib/coupons";
 import { notify } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
+import { postWallet, WalletError } from "@/lib/wallet";
 
 // Prices, totals and sellers are worked out here from the database. The
 // client only says which products, how many, and where to deliver.
@@ -15,6 +16,8 @@ const placeSchema = z.object({
   phone: z.string().max(20).optional(),
   payment: z.literal("COD").optional(),
   couponCode: z.string().trim().max(40).optional(),
+  /** Pay as much as possible from the wallet; any rest is cash on delivery. */
+  useWallet: z.boolean().optional(),
   lines: z
     .array(
       z.object({
@@ -119,6 +122,15 @@ export async function POST(req: Request) {
         discountPkr = checked.discountPkr;
       }
       const totalPkr = subtotalPkr - discountPkr;
+
+      let walletPaidPkr = 0;
+      if (parsed.data.useWallet && session?.sub) {
+        const me = await tx.user.findUnique({
+          where: { id: session.sub },
+          select: { walletBalancePkr: true },
+        });
+        walletPaidPkr = Math.max(0, Math.min(me?.walletBalancePkr ?? 0, totalPkr));
+      }
       const itemCount = items.reduce((sum, i) => sum + i.qty, 0);
       const summary = items
         .map((i) => `${i.name} × ${i.qty}`)
@@ -133,16 +145,17 @@ export async function POST(req: Request) {
       }
       if (!publicId) throw new Error("Could not allocate order number");
 
-      return tx.order.create({
+      const created = await tx.order.create({
         data: {
           publicId,
           userId: session?.sub,
           totalPkr,
           itemCount,
           summary,
-          payment: "COD",
+          payment: walletPaidPkr > 0 && walletPaidPkr === totalPkr ? "WALLET" : "COD",
           couponCode,
           discountPkr,
+          walletPaidPkr,
           addressLabel: parsed.data.addressLabel,
           customerName: parsed.data.customerName || session?.name,
           phone: parsed.data.phone || session?.phone,
@@ -150,18 +163,34 @@ export async function POST(req: Request) {
         },
         include: { items: true },
       });
+      if (walletPaidPkr > 0 && session?.sub) {
+        await postWallet(tx, {
+          userId: session.sub,
+          amountPkr: -walletPaidPkr,
+          kind: "order_payment",
+          refType: "order",
+          refId: publicId,
+        });
+      }
+      return created;
     });
 
     if (session?.sub) {
       await prisma.cartItem.deleteMany({ where: { userId: session.sub } });
       await logActivity(session.sub, "order_placed", order.publicId, req);
-      await notify(session.sub, { type: "order_placed", order: order.publicId, totalPkr: order.totalPkr });
+      await notify(session.sub, {
+        type: "order_placed",
+        order: order.publicId,
+        totalPkr: order.totalPkr,
+        walletPaidPkr: order.walletPaidPkr,
+      });
     }
 
     return jsonOk({ order: toClientOrder(order) });
   } catch (err) {
     if (err instanceof OrderError) return jsonError(err.message, 409);
     if (err instanceof CouponError) return jsonError(err.message, 409);
+    if (err instanceof WalletError) return jsonError(err.message, 409);
     console.error(err);
     return jsonError("Could not place order", 500);
   }

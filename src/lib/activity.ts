@@ -10,7 +10,8 @@ export type ActivityAction =
   | "order_cancelled"
   | "return_requested"
   | "ticket_opened"
-  | "review";
+  | "review"
+  | "withdrawal_requested";
 
 function clientIp(req?: Request) {
   if (!req) return "";

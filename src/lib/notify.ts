@@ -10,9 +10,11 @@ import { deliver, type Message } from "@/lib/decision-mail";
  */
 
 export type NotificationData =
-  | { type: "order_placed"; order: string; totalPkr: number }
+  | { type: "order_placed"; order: string; totalPkr: number; walletPaidPkr?: number }
   | { type: "order_status"; order: string; status: string; tracking?: string }
-  | { type: "return_update"; order: string; status: string; refundPkr?: number; note?: string }
+  | { type: "return_update"; order: string; status: string; refundPkr?: number; note?: string; method?: string }
+  | { type: "wallet_credit"; amountPkr: number; kind: string; note?: string }
+  | { type: "withdrawal_update"; withdrawal: string; status: string; amountPkr: number; note?: string }
   | { type: "ticket_reply"; ticket: string; subject: string }
   | { type: "review_update"; product: string; productId: string; status: string };
 
@@ -23,6 +25,9 @@ function linkFor(n: NotificationData) {
       return "/account/orders";
     case "return_update":
       return "/account/returns";
+    case "wallet_credit":
+    case "withdrawal_update":
+      return "/account/wallet";
     case "ticket_reply":
       return `/account/support?t=${n.ticket}`;
     case "review_update":
@@ -48,7 +53,11 @@ function emailFor(n: NotificationData): Message | null {
         subject: `Order ${n.order} confirmed`,
         heading: `Thank you, your order ${n.order} is placed`,
         lines: [
-          `Total: ${money(n.totalPkr)}, cash on delivery.`,
+          n.walletPaidPkr && n.walletPaidPkr >= n.totalPkr
+            ? `Total: ${money(n.totalPkr)}, paid from your Solangi wallet.`
+            : n.walletPaidPkr
+              ? `Total: ${money(n.totalPkr)}. ${money(n.walletPaidPkr)} paid from your wallet; pay ${money(n.totalPkr - n.walletPaidPkr)} cash on delivery.`
+              : `Total: ${money(n.totalPkr)}, cash on delivery.`,
           "We'll email you again when it ships.",
         ],
         cta: { label: "View your order", path: "/en/account/orders" },
@@ -69,7 +78,10 @@ function emailFor(n: NotificationData): Message | null {
           n.refundPkr ? ` Refund amount: ${money(n.refundPkr)}.` : ""
         }`,
         rejected: `We couldn't accept the return for order ${n.order}.`,
-        refunded: `We have refunded ${money(n.refundPkr ?? 0)} for order ${n.order}.`,
+        refunded:
+          n.method === "wallet"
+            ? `We have added ${money(n.refundPkr ?? 0)} to your Solangi wallet for order ${n.order}.`
+            : `We have refunded ${money(n.refundPkr ?? 0)} for order ${n.order}.`,
       };
       if (!lines[n.status]) return null;
       return {
@@ -89,6 +101,30 @@ function emailFor(n: NotificationData): Message | null {
       };
     case "review_update":
       return null;
+    case "wallet_credit":
+      return {
+        subject: `${money(n.amountPkr)} added to your Solangi wallet`,
+        heading: `${money(n.amountPkr)} added to your wallet`,
+        lines: ["You can spend it at checkout or withdraw it."],
+        note: n.note || null,
+        cta: { label: "Open your wallet", path: "/en/account/wallet" },
+      };
+    case "withdrawal_update":
+      return n.status === "paid"
+        ? {
+            subject: `Withdrawal ${n.withdrawal} paid`,
+            heading: `We've sent ${money(n.amountPkr)} to your account`,
+            lines: ["It can take a few hours to show in your account."],
+            note: n.note || null,
+            cta: { label: "Open your wallet", path: "/en/account/wallet" },
+          }
+        : {
+            subject: `Withdrawal ${n.withdrawal} couldn't be paid`,
+            heading: "Your withdrawal was not paid",
+            lines: [`${money(n.amountPkr)} is back in your Solangi wallet.`],
+            note: n.note || null,
+            cta: { label: "Open your wallet", path: "/en/account/wallet" },
+          };
   }
 }
 

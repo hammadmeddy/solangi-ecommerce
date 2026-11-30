@@ -22,6 +22,10 @@ type Report = {
     refundsPkr: number;
     newCustomers: number;
     buyingCustomers: number;
+    walletPaidPkr: number;
+    withdrawalsPaid: number;
+    withdrawalsPaidPkr: number;
+    walletBalancesPkr: number;
   };
   byDay: { date: string; orders: number; grossPkr: number }[];
   topProducts: { productId: string | null; name: string; qty: number; revenuePkr: number }[];
@@ -94,6 +98,13 @@ export function AdminReports() {
             <StatCard label={t("rRefunds")} value={format(s.refundsPkr)} hint={t("rRefundCount", { n: s.refunds })} />
             <StatCard label={t("rNewCustomers")} value={s.newCustomers} />
             <StatCard label={t("rBuyingCustomers")} value={s.buyingCustomers} />
+            <StatCard label={t("rWalletPaid")} value={format(s.walletPaidPkr)} />
+            <StatCard
+              label={t("rWithdrawalsPaid")}
+              value={format(s.withdrawalsPaidPkr)}
+              hint={t("rWithdrawalCount", { n: s.withdrawalsPaid })}
+            />
+            <StatCard label={t("rWalletBalances")} value={format(s.walletBalancesPkr)} hint={t("rWalletBalancesHint")} />
           </div>
 
           <section>

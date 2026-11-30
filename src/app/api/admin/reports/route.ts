@@ -42,7 +42,7 @@ export async function GET(req: Request) {
       orderBy: { createdAt: "asc" },
       take: 20_000,
     });
-    const header = ["Order", "Date", "Customer", "Phone", "Status", "Items", "Summary", "Discount PKR", "Coupon", "Total PKR", "Payment"];
+    const header = ["Order", "Date", "Customer", "Phone", "Status", "Items", "Summary", "Discount PKR", "Coupon", "Total PKR", "Paid from wallet PKR", "Payment"];
     const rows = orders.map((o) => [
       o.publicId,
       o.createdAt.toISOString(),
@@ -54,6 +54,7 @@ export async function GET(req: Request) {
       o.discountPkr,
       o.couponCode,
       o.totalPkr,
+      o.walletPaidPkr,
       o.payment,
     ]);
     const body = [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
@@ -66,6 +67,15 @@ export async function GET(req: Request) {
   }
 
   const live = { createdAt: inRange, status: { not: "cancelled" } };
+  const [walletTotals, withdrawalsPaid, walletSpent] = await Promise.all([
+    prisma.user.aggregate({ _sum: { walletBalancePkr: true } }),
+    prisma.withdrawalRequest.aggregate({
+      where: { status: "paid", processedAt: inRange },
+      _sum: { amountPkr: true },
+      _count: true,
+    }),
+    prisma.order.aggregate({ where: { ...{ createdAt: inRange }, status: { not: "cancelled" } }, _sum: { walletPaidPkr: true } }),
+  ]);
   const [orders, cancelled, delivered, commission, refunds, newCustomers, topLines, topBuyers] =
     await Promise.all([
       prisma.order.findMany({
@@ -149,6 +159,11 @@ export async function GET(req: Request) {
       refundsPkr: refunds._sum.refundPkr ?? 0,
       newCustomers,
       buyingCustomers: new Set(orders.map((o) => o.userId).filter(Boolean)).size,
+      walletPaidPkr: walletSpent._sum.walletPaidPkr ?? 0,
+      withdrawalsPaid: withdrawalsPaid._count,
+      withdrawalsPaidPkr: withdrawalsPaid._sum.amountPkr ?? 0,
+      /** All wallet balances right now (money Solangi owes customers) */
+      walletBalancesPkr: walletTotals._sum.walletBalancePkr ?? 0,
     },
     byDay: [...byDay.entries()].map(([date, v]) => ({ date, ...v })),
     topProducts: topLines.map((l) => ({

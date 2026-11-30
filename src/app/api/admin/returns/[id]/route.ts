@@ -4,11 +4,14 @@ import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
 import { toClientReturn } from "@/lib/returns";
 import { notify } from "@/lib/notify";
+import { postWallet } from "@/lib/wallet";
 
 const bodySchema = z.object({
   action: z.enum(["approve", "reject", "refunded"]),
   refundPkr: z.number().int().min(0).optional(),
   note: z.string().trim().max(500).optional(),
+  /** With "refunded": paid by hand (manual) or credited to the customer's wallet */
+  method: z.enum(["manual", "wallet"]).optional(),
 });
 
 const ALLOWED_FROM: Record<string, string[]> = {
@@ -46,14 +49,42 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   }
 
   const status = action === "approve" ? "approved" : action === "reject" ? "rejected" : "refunded";
-  const updated = await prisma.returnRequest.update({
-    where: { id },
-    data: { status, refundPkr, ...(note !== undefined ? { adminNote: note } : {}) },
-    include: {
-      order: { select: { publicId: true, totalPkr: true, summary: true } },
-      user: { select: { name: true, phone: true, email: true } },
-    },
+  const method = action === "refunded" ? (parsed.data.method ?? "manual") : existing.refundMethod;
+  const updated = await prisma.$transaction(async (tx) => {
+    // Status check inside the transaction so a double click can't credit twice.
+    const moved = await tx.returnRequest.updateMany({
+      where: { id, status: existing.status },
+      data: {
+        status,
+        refundPkr,
+        refundMethod: method,
+        ...(note !== undefined ? { adminNote: note } : {}),
+      },
+    });
+    if (moved.count !== 1) throw new Error("changed");
+    if (action === "refunded" && method === "wallet" && refundPkr > 0) {
+      await postWallet(tx, {
+        userId: existing.userId,
+        amountPkr: refundPkr,
+        kind: "refund",
+        refType: "return",
+        refId: existing.order.publicId,
+        note: `Refund for order ${existing.order.publicId}`,
+        createdById: gate.session.sub,
+      });
+    }
+    return tx.returnRequest.findUniqueOrThrow({
+      where: { id },
+      include: {
+        order: { select: { publicId: true, totalPkr: true, summary: true } },
+        user: { select: { name: true, phone: true, email: true } },
+      },
+    });
+  }).catch((err) => {
+    if (err instanceof Error && err.message === "changed") return null;
+    throw err;
   });
+  if (!updated) return jsonError("This return was just updated by someone else. Refresh and try again.", 409);
 
   await notify(existing.userId, {
     type: "return_update",
@@ -61,6 +92,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     status,
     refundPkr,
     note: note || undefined,
+    method,
   });
   return jsonOk({ return: toClientReturn(updated) });
 }

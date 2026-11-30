@@ -149,6 +149,18 @@ export function CustomerOrders() {
                           <span>−{format(order.discountPkr)}</span>
                         </p>
                       ) : null}
+                      {order.walletPaidPkr ? (
+                        <p className="flex justify-between">
+                          <span>{t("paidFromWallet")}</span>
+                          <span>−{format(order.walletPaidPkr)}</span>
+                        </p>
+                      ) : null}
+                      {order.walletPaidPkr && order.codDuePkr ? (
+                        <p className="flex justify-between font-semibold">
+                          <span>{t("cashOnDelivery")}</span>
+                          <span>{format(order.codDuePkr)}</span>
+                        </p>
+                      ) : null}
                       {order.returnStatus ? (
                         <p className="text-sm">
                           {t("returnStatusLabel")}:{" "}

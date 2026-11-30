@@ -27,6 +27,13 @@ export async function POST(req: Request) {
   if (open > 0) {
     return jsonError("You have orders on the way. Delete your account after they arrive.", 409);
   }
+  const [me, pendingWithdrawals] = await Promise.all([
+    prisma.user.findUnique({ where: { id: session.sub }, select: { walletBalancePkr: true } }),
+    prisma.withdrawalRequest.count({ where: { userId: session.sub, status: "requested" } }),
+  ]);
+  if ((me?.walletBalancePkr ?? 0) > 0 || pendingWithdrawals > 0) {
+    return jsonError("Your wallet still has money. Withdraw or spend it before deleting your account.", 409);
+  }
 
   const id = session.sub;
   await prisma.$transaction([
