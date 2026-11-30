@@ -65,6 +65,14 @@ export function CustomerNotifications() {
           : t("notif.return_update", { order: String(d.order), status: t(`returnStatus.${status}`) });
       case "ticket_reply":
         return t("notif.ticket_reply", { ticket: String(d.ticket), subject: String(d.subject ?? "") });
+      case "coins_earned":
+        return t("notif.coins_earned", { coins: Number(d.coins ?? 0), order: String(d.order ?? "") });
+      case "referral_bonus":
+        return t(d.role === "referrer" ? "notif.referral_referrer" : "notif.referral_referee", {
+          coins: Number(d.coins ?? 0),
+        });
+      case "rank_up":
+        return t("notif.rank_up", { rank: String(d.name ?? ""), amount: format(Number(d.rewardPkr ?? 0)) });
       case "wallet_credit":
         return t("notif.wallet_credit", { amount: format(Number(d.amountPkr ?? 0)) });
       case "withdrawal_update":

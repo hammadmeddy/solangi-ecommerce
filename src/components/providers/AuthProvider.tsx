@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { AuthRole, AuthUser } from "@/lib/auth";
-import { AUTH_STORAGE_KEY } from "@/lib/auth";
+import { AUTH_STORAGE_KEY, REFERRAL_KEY } from "@/lib/auth";
 import { apiGet, apiPost } from "@/lib/api-client";
 
 type PendingVerify = {
@@ -171,10 +171,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!/^\d{6}$/.test(code)) return { ok: false, error: "format" };
 
       try {
+        let referralCode: string | undefined;
+        try {
+          referralCode = localStorage.getItem(REFERRAL_KEY) || undefined;
+        } catch {
+          /* ignore */
+        }
         const res = await apiPost<{ user: AuthUser }>("/api/auth/verify-otp", {
           phone: pending.phone,
           code,
+          ...(referralCode ? { referralCode } : {}),
         });
+        try {
+          localStorage.removeItem(REFERRAL_KEY);
+        } catch {
+          /* ignore */
+        }
         persistLocal(res.user);
         setPending(null);
         setBackend(true);

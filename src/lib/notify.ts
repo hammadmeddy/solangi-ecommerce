@@ -14,6 +14,9 @@ export type NotificationData =
   | { type: "order_status"; order: string; status: string; tracking?: string }
   | { type: "return_update"; order: string; status: string; refundPkr?: number; note?: string; method?: string }
   | { type: "wallet_credit"; amountPkr: number; kind: string; note?: string }
+  | { type: "coins_earned"; order: string; coins: number }
+  | { type: "referral_bonus"; coins: number; role: "referrer" | "referee" }
+  | { type: "rank_up"; level: number; name: string; rewardPkr: number }
   | { type: "withdrawal_update"; withdrawal: string; status: string; amountPkr: number; note?: string }
   | { type: "ticket_reply"; ticket: string; subject: string }
   | { type: "review_update"; product: string; productId: string; status: string };
@@ -28,6 +31,10 @@ function linkFor(n: NotificationData) {
     case "wallet_credit":
     case "withdrawal_update":
       return "/account/wallet";
+    case "coins_earned":
+    case "referral_bonus":
+    case "rank_up":
+      return "/account/rewards";
     case "ticket_reply":
       return `/account/support?t=${n.ticket}`;
     case "review_update":
@@ -101,6 +108,18 @@ function emailFor(n: NotificationData): Message | null {
       };
     case "review_update":
       return null;
+    case "coins_earned":
+    case "referral_bonus":
+      return null;
+    case "rank_up":
+      return {
+        subject: `You reached ${n.name} on Solangi`,
+        heading: `Congratulations, you're now ${n.name}`,
+        lines: n.rewardPkr
+          ? [`Your reward of ${money(n.rewardPkr)} has been added to your Solangi wallet.`]
+          : ["Thank you for shopping with Solangi."],
+        cta: { label: "See your rewards", path: "/en/account/rewards" },
+      };
     case "wallet_credit":
       return {
         subject: `${money(n.amountPkr)} added to your Solangi wallet`,
@@ -146,5 +165,20 @@ export async function notify(userId: string | null | undefined, n: NotificationD
     void deliver({ name: user.name, email: user.email }, mail);
   } catch (err) {
     console.error("[notify] failed", n.type, err);
+  }
+}
+
+/** Sends the alerts for coins earned, referral bonuses and rank-ups. */
+export async function notifyCoinEvents(events: import("@/lib/coins").CoinEvents) {
+  if (events.earned) {
+    await notify(events.earned.userId, { type: "coins_earned", order: events.earned.order, coins: events.earned.coins });
+  }
+  if (events.referral) {
+    const r = events.referral;
+    if (r.referrerCoins > 0) await notify(r.referrerId, { type: "referral_bonus", coins: r.referrerCoins, role: "referrer" });
+    if (r.refereeCoins > 0) await notify(r.refereeId, { type: "referral_bonus", coins: r.refereeCoins, role: "referee" });
+  }
+  for (const up of events.rankUps) {
+    await notify(up.userId, { type: "rank_up", level: up.level, name: up.name, rewardPkr: up.rewardPkr });
   }
 }

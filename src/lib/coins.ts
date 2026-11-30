@@ -1,0 +1,302 @@
+import type { CoinTransaction, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { postWallet } from "@/lib/wallet";
+
+/**
+ * SBI Coins. A buyer earns coins worth a share (default 20%) of the
+ * commission Solangi makes on their delivered order. Lifetime coins decide the
+ * IMDAD FIVE rank; reaching a rank pays its reward into the wallet once.
+ * Coins can also be spent at checkout.
+ *
+ * Like the wallet, the balance only changes here, together with a ledger row.
+ */
+
+export class CoinError extends Error {}
+
+export type CoinKind =
+  | "earned"
+  | "reversed"
+  | "redeemed"
+  | "redeem_refund"
+  | "referral"
+  | "admin_credit"
+  | "admin_debit";
+
+/** Kinds that count toward (or are taken off) lifetime coins, and so the rank. */
+const LIFETIME: Partial<Record<CoinKind, 1 | -1>> = {
+  earned: 1,
+  referral: 1,
+  admin_credit: 1,
+  reversed: -1,
+  admin_debit: -1,
+};
+
+export async function postCoins(
+  tx: Prisma.TransactionClient,
+  input: {
+    userId: string;
+    amount: number;
+    kind: CoinKind;
+    note?: string;
+    refType?: "order" | "referral";
+    refId?: string;
+    createdById?: string;
+    /** Taking back coins for a refunded order may leave the balance below zero */
+    allowNegative?: boolean;
+  },
+) {
+  const amount = Math.trunc(input.amount);
+  if (!amount) throw new CoinError("Amount must not be zero");
+  const lifetime = LIFETIME[input.kind];
+  const res = await tx.user.updateMany({
+    where: {
+      id: input.userId,
+      ...(amount < 0 && !input.allowNegative ? { coinBalance: { gte: -amount } } : {}),
+    },
+    data: {
+      coinBalance: { increment: amount },
+      ...(lifetime ? { coinsEarnedTotal: { increment: Math.abs(amount) * lifetime } } : {}),
+    },
+  });
+  if (res.count !== 1) throw new CoinError("Not enough SBI Coins");
+  const user = await tx.user.findUniqueOrThrow({
+    where: { id: input.userId },
+    select: { coinBalance: true },
+  });
+  return tx.coinTransaction.create({
+    data: {
+      userId: input.userId,
+      amount,
+      balanceAfter: user.coinBalance,
+      kind: input.kind,
+      note: (input.note ?? "").slice(0, 240),
+      refType: input.refType ?? null,
+      refId: input.refId ?? null,
+      createdById: input.createdById ?? null,
+    },
+  });
+}
+
+export async function coinSettings(tx: Prisma.TransactionClient = prisma) {
+  const s = await tx.siteSetting.findUnique({
+    where: { id: "solo" },
+    select: {
+      coinSharePct: true,
+      coinValuePkr: true,
+      coinMaxRedeemPct: true,
+      referrerCoins: true,
+      refereeCoins: true,
+    },
+  });
+  return {
+    coinSharePct: s?.coinSharePct ?? 20,
+    coinValuePkr: Math.max(1, s?.coinValuePkr ?? 1),
+    coinMaxRedeemPct: s?.coinMaxRedeemPct ?? 50,
+    referrerCoins: s?.referrerCoins ?? 100,
+    refereeCoins: s?.refereeCoins ?? 50,
+  };
+}
+
+/** Coins worth `sharePct`% of the commission on these lines. */
+export function coinsFor(commissionPkr: number, sharePct: number, coinValuePkr: number) {
+  return Math.max(0, Math.floor((commissionPkr * sharePct) / 100 / Math.max(1, coinValuePkr)));
+}
+
+/** How many coins this order may use, and the PKR discount they give. */
+export function redeemable(balance: number, totalPkr: number, s: { coinValuePkr: number; coinMaxRedeemPct: number }) {
+  const maxPkr = Math.floor((totalPkr * s.coinMaxRedeemPct) / 100);
+  const coins = Math.max(0, Math.min(balance, Math.floor(maxPkr / s.coinValuePkr)));
+  return { coins, discountPkr: coins * s.coinValuePkr };
+}
+
+export type RankUp = { userId: string; level: number; name: string; rewardPkr: number };
+
+/** Pays every rank the user has newly reached. Each level pays once (unique per user+level). */
+export async function checkRankUp(tx: Prisma.TransactionClient, userId: string): Promise<RankUp[]> {
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { coinsEarnedTotal: true, rankLevel: true },
+  });
+  if (!user) return [];
+  const reached = await tx.rankLevel.findMany({
+    where: { active: true, level: { gt: user.rankLevel }, coinsRequired: { lte: user.coinsEarnedTotal } },
+    orderBy: { level: "asc" },
+  });
+  const ups: RankUp[] = [];
+  for (const r of reached) {
+    const already = await tx.rewardGrant.findUnique({ where: { userId_level: { userId, level: r.level } } });
+    if (already) continue;
+    await tx.rewardGrant.create({
+      data: { userId, level: r.level, rankName: r.name, amountPkr: r.rewardPkr },
+    });
+    if (r.rewardPkr > 0) {
+      await postWallet(tx, {
+        userId,
+        amountPkr: r.rewardPkr,
+        kind: "rank_reward",
+        note: `${r.name} reward`,
+      });
+    }
+    ups.push({ userId, level: r.level, name: r.name, rewardPkr: r.rewardPkr });
+  }
+  if (reached.length) {
+    await tx.user.update({
+      where: { id: userId },
+      data: { rankLevel: Math.max(...reached.map((r) => r.level)) },
+    });
+  }
+  return ups;
+}
+
+export type CoinEvents = {
+  earned?: { userId: string; order: string; coins: number };
+  referral?: { referrerId: string; refereeId: string; referrerCoins: number; refereeCoins: number };
+  rankUps: RankUp[];
+};
+
+/**
+ * Called once an order is delivered: gives the buyer their coins, pays the
+ * referral bonus if this is their first delivered order, and pays any rank
+ * reward. Safe to call twice; the order only ever pays out once.
+ */
+export async function awardOrderCoins(orderId: string): Promise<CoinEvents> {
+  return prisma.$transaction(async (tx) => {
+    const events: CoinEvents = { rankUps: [] };
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+    if (!order || order.status !== "delivered" || !order.userId || order.coinsAwarded > 0) return events;
+    const buyer = await tx.user.findUnique({
+      where: { id: order.userId },
+      select: { id: true, status: true, referredById: true, referralRewarded: true },
+    });
+    if (!buyer || buyer.status === "deleted") return events;
+
+    const s = await coinSettings(tx);
+    const commission = order.items
+      .filter((i) => i.sellerId)
+      .reduce((sum, i) => sum + i.commissionPkr, 0);
+    const coins = coinsFor(commission, s.coinSharePct, s.coinValuePkr);
+    if (coins > 0) {
+      // Conditional so two "delivered" clicks can't both pay.
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, coinsAwarded: 0 },
+        data: { coinsAwarded: coins },
+      });
+      if (claimed.count === 1) {
+        await postCoins(tx, {
+          userId: buyer.id,
+          amount: coins,
+          kind: "earned",
+          refType: "order",
+          refId: order.publicId,
+        });
+        events.earned = { userId: buyer.id, order: order.publicId, coins };
+      }
+    }
+
+    // Referral: on the new customer's first delivered order.
+    if (buyer.referredById && !buyer.referralRewarded) {
+      const marked = await tx.user.updateMany({
+        where: { id: buyer.id, referralRewarded: false },
+        data: { referralRewarded: true },
+      });
+      const referrer = await tx.user.findUnique({
+        where: { id: buyer.referredById },
+        select: { id: true, status: true },
+      });
+      if (marked.count === 1 && referrer && referrer.status === "active") {
+        if (s.referrerCoins > 0) {
+          await postCoins(tx, {
+            userId: referrer.id,
+            amount: s.referrerCoins,
+            kind: "referral",
+            refType: "referral",
+            refId: buyer.id,
+            note: "Friend's first order delivered",
+          });
+        }
+        if (s.refereeCoins > 0) {
+          await postCoins(tx, {
+            userId: buyer.id,
+            amount: s.refereeCoins,
+            kind: "referral",
+            refType: "referral",
+            refId: referrer.id,
+            note: "Welcome bonus for joining with a referral",
+          });
+        }
+        events.referral = {
+          referrerId: referrer.id,
+          refereeId: buyer.id,
+          referrerCoins: s.referrerCoins,
+          refereeCoins: s.refereeCoins,
+        };
+        events.rankUps.push(...(await checkRankUp(tx, referrer.id)));
+      }
+    }
+
+    events.rankUps.push(...(await checkRankUp(tx, buyer.id)));
+    return events;
+  });
+}
+
+/**
+ * Takes back the coins an order earned (refund or a late cancel). The
+ * balance may go below zero if they were already spent; ranks already reached
+ * are kept.
+ */
+export async function reverseOrderCoins(tx: Prisma.TransactionClient, orderId: string) {
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, publicId: true, userId: true, coinsAwarded: true },
+  });
+  if (!order?.userId || order.coinsAwarded <= 0) return 0;
+  const cleared = await tx.order.updateMany({
+    where: { id: order.id, coinsAwarded: order.coinsAwarded },
+    data: { coinsAwarded: 0 },
+  });
+  if (cleared.count !== 1) return 0;
+  await postCoins(tx, {
+    userId: order.userId,
+    amount: -order.coinsAwarded,
+    kind: "reversed",
+    refType: "order",
+    refId: order.publicId,
+    allowNegative: true,
+  });
+  return order.coinsAwarded;
+}
+
+export function toClientCoinTxn(t: CoinTransaction) {
+  return {
+    id: t.id,
+    amount: t.amount,
+    balanceAfter: t.balanceAfter,
+    kind: t.kind,
+    note: t.note,
+    refType: t.refType,
+    refId: t.refId,
+    createdAt: t.createdAt.toISOString(),
+  };
+}
+
+export type ClientCoinTxn = ReturnType<typeof toClientCoinTxn>;
+
+/** Short shareable code, e.g. "SB7K2Q". */
+export async function ensureReferralCode(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { referralCode: true } });
+  if (user?.referralCode) return user.referralCode;
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const code = "SB" + Array.from({ length: 5 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+    const res = await prisma.user
+      .updateMany({ where: { id: userId, referralCode: null }, data: { referralCode: code } })
+      .catch(() => ({ count: 0 }));
+    if (res.count === 1) return code;
+    const now = await prisma.user.findUnique({ where: { id: userId }, select: { referralCode: true } });
+    if (now?.referralCode) return now.referralCode;
+  }
+  throw new Error("Could not create a referral code");
+}

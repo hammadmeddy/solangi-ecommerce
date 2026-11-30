@@ -2,6 +2,7 @@ import type { Order, OrderItem, Prisma, ReturnRequest } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { releaseCoupon } from "@/lib/coupons";
 import { postWallet } from "@/lib/wallet";
+import { postCoins, reverseOrderCoins } from "@/lib/coins";
 
 type OrderWithItems = Order & { items: OrderItem[]; returns?: ReturnRequest[] };
 
@@ -42,6 +43,9 @@ export function toClientOrder(o: OrderWithItems, opts: { returnWindowDays?: numb
     couponCode: o.couponCode,
     discountPkr: o.discountPkr,
     walletPaidPkr: o.walletPaidPkr,
+    coinsRedeemed: o.coinsRedeemed,
+    coinDiscountPkr: o.coinDiscountPkr,
+    coinsAwarded: o.coinsAwarded,
     /** What the rider collects in cash */
     codDuePkr: o.totalPkr - o.walletPaidPkr,
     deliveredAt: o.deliveredAt?.toISOString() ?? null,
@@ -115,6 +119,17 @@ export async function setOrderStatus(orderId: string, status: string) {
     if (status === "cancelled" && existing.status !== "cancelled") {
       await restockOrder(orderId, tx);
       await releaseCoupon(existing.couponCode, tx);
+      // Coins spent on the order come back; coins it earned (late cancel) are taken back.
+      if (existing.coinsRedeemed > 0 && existing.userId) {
+        await postCoins(tx, {
+          userId: existing.userId,
+          amount: existing.coinsRedeemed,
+          kind: "redeem_refund",
+          refType: "order",
+          refId: existing.publicId,
+        });
+      }
+      await reverseOrderCoins(tx, orderId);
       // Money paid from the wallet goes straight back to it.
       if (existing.walletPaidPkr > 0 && existing.userId) {
         await postWallet(tx, {

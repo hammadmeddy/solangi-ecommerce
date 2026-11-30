@@ -26,6 +26,16 @@ model User {
   sessionVersion    Int      @default(0)
   /// Customer wallet balance in PKR; changed only together with a WalletTransaction row.
   walletBalancePkr  Int      @default(0)
+  /// SBI Coins the customer can spend now
+  coinBalance       Int      @default(0)
+  /// All coins ever earned (never goes down when coins are spent); decides the rank
+  coinsEarnedTotal  Int      @default(0)
+  /// Highest IMDAD FIVE level reached (0 = none yet)
+  rankLevel         Int      @default(0)
+  referralCode      String?  @unique
+  referredById      String?
+  /// Referral coins already paid for this customer's first delivered order
+  referralRewarded  Boolean  @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -46,6 +56,8 @@ model User {
   activity       ActivityLog[]
   walletTxns     WalletTransaction[] @relation("WalletOwner")
   withdrawals    WithdrawalRequest[]
+  coinTxns       CoinTransaction[]
+  rewardGrants   RewardGrant[]
 }
 
 model OtpChallenge {
@@ -132,30 +144,35 @@ model SellerStore {
 }
 
 model Order {
-  id            String          @id @default(cuid())
-  publicId      String          @unique
-  userId        String?
-  user          User?           @relation(fields: [userId], references: [id])
+  id              String          @id @default(cuid())
+  publicId        String          @unique
+  userId          String?
+  user            User?           @relation(fields: [userId], references: [id])
   /// placed | packed | shipped | delivered | cancelled
-  status        String          @default("placed")
-  totalPkr      Int
-  itemCount     Int
-  summary       String
-  payment       String          @default("COD")
-  addressLabel  String
-  customerName  String?
-  phone         String?
+  status          String          @default("placed")
+  totalPkr        Int
+  itemCount       Int
+  summary         String
+  payment         String          @default("COD")
+  addressLabel    String
+  customerName    String?
+  phone           String?
   /// Coupon applied at checkout; totalPkr is already after the discount.
-  couponCode    String?
-  discountPkr   Int             @default(0)
+  couponCode      String?
+  discountPkr     Int             @default(0)
   /// Part of totalPkr paid from the wallet; the rest is cash on delivery.
-  walletPaidPkr Int             @default(0)
-  deliveredAt   DateTime?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  items         OrderItem[]
-  returns       ReturnRequest[]
-  tickets       SupportTicket[]
+  walletPaidPkr   Int             @default(0)
+  /// SBI Coins spent on this order and the PKR discount they gave
+  coinsRedeemed   Int             @default(0)
+  coinDiscountPkr Int             @default(0)
+  /// SBI Coins the buyer earned when this order was delivered
+  coinsAwarded    Int             @default(0)
+  deliveredAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  items           OrderItem[]
+  returns         ReturnRequest[]
+  tickets         SupportTicket[]
 
   @@index([couponCode, userId])
 }
@@ -204,6 +221,15 @@ model SiteSetting {
   defaultCommissionPct Int     @default(10)
   returnWindowDays     Int     @default(7)
   minWithdrawalPkr     Int     @default(500)
+  /// Share of Solangi's commission on a delivered order that goes to the buyer as coins
+  coinSharePct         Int     @default(20)
+  /// PKR value of one SBI Coin when spent at checkout
+  coinValuePkr         Int     @default(1)
+  /// Most of an order total (after coupons) that coins may pay
+  coinMaxRedeemPct     Int     @default(50)
+  /// Coins for the referrer / the new customer when the new customer's first order is delivered
+  referrerCoins        Int     @default(100)
+  refereeCoins         Int     @default(50)
 }
 
 model Address {
@@ -421,4 +447,49 @@ model WithdrawalRequest {
 
   @@index([status])
   @@index([userId])
+}
+
+/// Every change to a coin balance. Positive = earned, negative = spent or taken back.
+model CoinTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount       Int
+  balanceAfter Int
+  /// earned | reversed | redeemed | redeem_refund | referral | admin_credit | admin_debit
+  kind         String
+  note         String   @default("")
+  refType      String?
+  refId        String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// IMDAD FIVE membership levels. Names, targets and rewards are set by the admin.
+model RankLevel {
+  level         Int     @id
+  name          String
+  nameUr        String  @default("")
+  /// Lifetime coins needed to reach this level
+  coinsRequired Int
+  /// Paid into the wallet once, when the level is reached
+  rewardPkr     Int     @default(0)
+  perks         String  @default("")
+  active        Boolean @default(true)
+}
+
+/// A reward paid when a customer reached a rank.
+model RewardGrant {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level     Int
+  rankName  String
+  amountPkr Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, level])
+  @@index([createdAt])
 }

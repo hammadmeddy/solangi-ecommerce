@@ -12,6 +12,8 @@ import {
 } from "@/lib/order-map";
 import { notify } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
+import { awardOrderCoins } from "@/lib/coins";
+import { notifyCoinEvents } from "@/lib/notify";
 
 const patchSchema = z.object({
   status: z.string().optional(),
@@ -85,6 +87,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
 
     const changed = status && status !== existing.status;
     if (changed) await setOrderStatus(existing.id, status);
+    if (changed && status === "delivered") {
+      await notifyCoinEvents(await awardOrderCoins(existing.id));
+    }
 
     const order = (await findOrder(existing.id))!;
     if (changed) {

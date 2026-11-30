@@ -25,3 +25,6 @@ export function homeForRole(role: AuthRole): "/account" | "/seller" | "/admin" {
   if (role === "seller") return "/seller";
   return "/account";
 }
+
+/** Browser key holding a friend's referral code until sign-up completes. */
+export const REFERRAL_KEY = "solangi-referral";

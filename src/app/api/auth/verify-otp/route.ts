@@ -9,6 +9,8 @@ import { logActivity } from "@/lib/activity";
 const bodySchema = z.object({
   phone: z.string().min(10).max(20),
   code: z.string().regex(/^\d{6}$/),
+  /** Friend's referral code, only used when this creates a new account */
+  referralCode: z.string().trim().max(16).optional(),
 });
 
 export async function POST(req: Request) {
@@ -75,6 +77,7 @@ export async function POST(req: Request) {
             name: challenge.name || "Solangi Member",
             role: grantAdmin ? "admin" : "customer",
             email,
+            referredById: await referrerFor(parsed.data.referralCode),
           },
         });
 
@@ -102,4 +105,13 @@ export async function POST(req: Request) {
     console.error(err);
     return jsonError("Verify failed", 500);
   }
+}
+
+async function referrerFor(code: string | undefined) {
+  if (!code) return null;
+  const referrer = await prisma.user.findUnique({
+    where: { referralCode: code.toUpperCase() },
+    select: { id: true, status: true },
+  });
+  return referrer?.status === "active" ? referrer.id : null;
 }

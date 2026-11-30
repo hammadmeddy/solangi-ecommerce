@@ -46,6 +46,7 @@ type CartContextValue = {
     phone?: string;
     couponCode?: string;
     useWallet?: boolean;
+    useCoins?: boolean;
   }) => Promise<PlacedOrder>;
   refreshOrders: () => Promise<void>;
 };
@@ -275,6 +276,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       phone?: string;
       couponCode?: string;
       useWallet?: boolean;
+      useCoins?: boolean;
     }) => {
       const res = await apiPost<{ order: PlacedOrder }>("/api/orders", {
         addressLabel: input.addressLabel,
@@ -283,6 +285,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         payment: "COD",
         couponCode: input.couponCode || undefined,
         useWallet: input.useWallet || undefined,
+        useCoins: input.useCoins || undefined,
         lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
       });
       const order = res.order;

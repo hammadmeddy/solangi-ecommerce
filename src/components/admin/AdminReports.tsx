@@ -26,6 +26,10 @@ type Report = {
     withdrawalsPaid: number;
     withdrawalsPaidPkr: number;
     walletBalancesPkr: number;
+    coinsAwarded: number;
+    coinDiscountPkr: number;
+    rankRewards: number;
+    rankRewardsPkr: number;
   };
   byDay: { date: string; orders: number; grossPkr: number }[];
   topProducts: { productId: string | null; name: string; qty: number; revenuePkr: number }[];
@@ -105,6 +109,9 @@ export function AdminReports() {
               hint={t("rWithdrawalCount", { n: s.withdrawalsPaid })}
             />
             <StatCard label={t("rWalletBalances")} value={format(s.walletBalancesPkr)} hint={t("rWalletBalancesHint")} />
+            <StatCard label={t("rCoinsAwarded")} value={`🪙 ${s.coinsAwarded.toLocaleString()}`} />
+            <StatCard label={t("rCoinDiscount")} value={format(s.coinDiscountPkr)} />
+            <StatCard label={t("rRankRewards")} value={format(s.rankRewardsPkr)} hint={t("rankRewardsCount", { n: s.rankRewards })} />
           </div>
 
           <section>

@@ -24,6 +24,9 @@ export type PlacedOrder = {
   couponCode?: string | null;
   discountPkr?: number;
   walletPaidPkr?: number;
+  coinsRedeemed?: number;
+  coinDiscountPkr?: number;
+  coinsAwarded?: number;
   codDuePkr?: number;
   deliveredAt?: string | null;
   returnStatus?: string | null;

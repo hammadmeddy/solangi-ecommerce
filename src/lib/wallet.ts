@@ -16,7 +16,8 @@ export type WalletKind =
   | "withdrawal"
   | "withdrawal_reversal"
   | "admin_credit"
-  | "admin_debit";
+  | "admin_debit"
+  | "rank_reward";
 
 export async function postWallet(
   tx: Prisma.TransactionClient,

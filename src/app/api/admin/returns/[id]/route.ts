@@ -5,6 +5,7 @@ import { requireRoles } from "@/lib/api-auth";
 import { toClientReturn } from "@/lib/returns";
 import { notify } from "@/lib/notify";
 import { postWallet } from "@/lib/wallet";
+import { postCoins, reverseOrderCoins } from "@/lib/coins";
 
 const bodySchema = z.object({
   action: z.enum(["approve", "reject", "refunded"]),
@@ -62,6 +63,24 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       },
     });
     if (moved.count !== 1) throw new Error("changed");
+    if (action === "refunded") {
+      // The buyer doesn't keep coins for a refunded order, and gets back coins they spent on it.
+      await reverseOrderCoins(tx, existing.orderId);
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: existing.orderId },
+        select: { coinsRedeemed: true, publicId: true },
+      });
+      if (order.coinsRedeemed > 0) {
+        await tx.order.update({ where: { id: existing.orderId }, data: { coinsRedeemed: 0 } });
+        await postCoins(tx, {
+          userId: existing.userId,
+          amount: order.coinsRedeemed,
+          kind: "redeem_refund",
+          refType: "order",
+          refId: order.publicId,
+        });
+      }
+    }
     if (action === "refunded" && method === "wallet" && refundPkr > 0) {
       await postWallet(tx, {
         userId: existing.userId,

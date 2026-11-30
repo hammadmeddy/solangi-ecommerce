@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { AUTH_ROLES, type AuthRole } from "@/lib/auth";
+import { AUTH_ROLES, REFERRAL_KEY, type AuthRole } from "@/lib/auth";
 import { useToast } from "@/components/ui/Toaster";
 import { AuthShell } from "./AuthShell";
 import { AuthButton, AuthField } from "./AuthField";
@@ -36,6 +36,17 @@ export function RegisterForm() {
   useEffect(() => {
     setRole(initialRole);
   }, [initialRole]);
+
+  // A friend's link (?ref=CODE) is kept until the code is verified.
+  const refCode = search.get("ref");
+  useEffect(() => {
+    if (!refCode || !/^[A-Za-z0-9]{4,16}$/.test(refCode)) return;
+    try {
+      localStorage.setItem(REFERRAL_KEY, refCode.toUpperCase());
+    } catch {
+      /* ignore */
+    }
+  }, [refCode]);
 
   useEffect(() => {
     if (ready && user) router.replace("/account");

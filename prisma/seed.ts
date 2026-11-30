@@ -245,8 +245,25 @@ async function main() {
     });
   }
 
+  // IMDAD FIVE levels. Placeholder names, targets and rewards until the client
+  // sends the real ones; created only if missing so admin edits are kept.
+  const ranks = [
+    { level: 1, coinsRequired: 100, rewardPkr: 100 },
+    { level: 2, coinsRequired: 500, rewardPkr: 300 },
+    { level: 3, coinsRequired: 1500, rewardPkr: 1000 },
+    { level: 4, coinsRequired: 5000, rewardPkr: 3000 },
+    { level: 5, coinsRequired: 15000, rewardPkr: 10000 },
+  ];
+  for (const r of ranks) {
+    await prisma.rankLevel.upsert({
+      where: { level: r.level },
+      update: {},
+      create: { ...r, name: `IMDAD Level ${r.level}`, nameUr: `امداد لیول ${r.level}` },
+    });
+  }
+
   console.log(
-    `Seeded ${CATEGORIES.length} categories, ${all.length + demoListings.length} products, ${seedReviews.length} reviews, admin + seller.`,
+    `Seeded ${CATEGORIES.length} categories, ${all.length + demoListings.length} products, ${seedReviews.length} reviews, admin + seller, ${ranks.length} ranks.`,
   );
 }
 
