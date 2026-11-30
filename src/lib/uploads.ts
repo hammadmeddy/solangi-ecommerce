@@ -24,7 +24,7 @@ export function decodeImageDataUrl(dataUrl: string): { buffer: Buffer; ext: stri
 }
 
 export async function saveImageUpload(
-  kind: "hero" | "category" | "product",
+  kind: "hero" | "category" | "product" | "return",
   id: string,
   dataUrl: string,
 ): Promise<string> {

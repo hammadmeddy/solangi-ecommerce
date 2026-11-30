@@ -1,10 +1,31 @@
-import type { Order, OrderItem, Prisma } from "@prisma/client";
+import type { Order, OrderItem, Prisma, ReturnRequest } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { releaseCoupon } from "@/lib/coupons";
 
-type OrderWithItems = Order & { items: OrderItem[] };
+type OrderWithItems = Order & { items: OrderItem[]; returns?: ReturnRequest[] };
+
+export async function returnWindowDays(tx: Prisma.TransactionClient = prisma) {
+  const site = await tx.siteSetting.findUnique({
+    where: { id: "solo" },
+    select: { returnWindowDays: true },
+  });
+  return site?.returnWindowDays ?? 7;
+}
+
+/** Last day a return can be requested, or null if the order isn't delivered. */
+export function returnDeadline(o: Pick<Order, "status" | "deliveredAt" | "updatedAt">, windowDays: number) {
+  if (o.status !== "delivered") return null;
+  const from = o.deliveredAt ?? o.updatedAt;
+  return new Date(from.getTime() + windowDays * 86_400_000);
+}
 
 /** One shape for orders across the customer, seller and admin APIs. */
-export function toClientOrder(o: OrderWithItems) {
+export function toClientOrder(o: OrderWithItems, opts: { returnWindowDays?: number } = {}) {
+  const latestReturn = o.returns?.length
+    ? [...o.returns].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
+    : null;
+  const deadline =
+    opts.returnWindowDays != null ? returnDeadline(o, opts.returnWindowDays) : null;
   return {
     id: o.publicId,
     placedAt: o.createdAt.toISOString().slice(0, 10),
@@ -17,6 +38,13 @@ export function toClientOrder(o: OrderWithItems) {
     addressLabel: o.addressLabel,
     customerName: o.customerName,
     phone: o.phone,
+    couponCode: o.couponCode,
+    discountPkr: o.discountPkr,
+    deliveredAt: o.deliveredAt?.toISOString() ?? null,
+    returnStatus: latestReturn?.status ?? null,
+    // A rejected return can't be requested again; anything else blocks a second one.
+    canReturn: Boolean(deadline && deadline > new Date() && !latestReturn),
+    returnUntil: deadline ? deadline.toISOString().slice(0, 10) : null,
     lines: o.items.map((i) => ({
       id: i.id,
       productId: i.productId,
@@ -25,6 +53,8 @@ export function toClientOrder(o: OrderWithItems) {
       pricePkr: i.pricePkr,
       sellerId: i.sellerId,
       itemStatus: i.itemStatus,
+      courier: i.courier,
+      trackingNumber: i.trackingNumber,
     })),
   };
 }
@@ -80,6 +110,7 @@ export async function setOrderStatus(orderId: string, status: string) {
     }
     if (status === "cancelled" && existing.status !== "cancelled") {
       await restockOrder(orderId, tx);
+      await releaseCoupon(existing.couponCode, tx);
     }
     // Delivered/cancelled apply to every line. Earlier steps only pull lines
     // forward, so a seller who already shipped is not moved back.
@@ -94,10 +125,21 @@ export async function setOrderStatus(orderId: string, status: string) {
     });
     return tx.order.update({
       where: { id: orderId },
-      data: { status },
+      data: {
+        status,
+        ...(status === "delivered" && existing.status !== "delivered"
+          ? { deliveredAt: new Date() }
+          : {}),
+      },
       include: { items: true },
     });
   });
+}
+
+/** "TCS 123456" style text for the first tracked line, for alerts. */
+export function trackingText(items: Pick<OrderItem, "courier" | "trackingNumber">[]) {
+  const line = items.find((i) => i.trackingNumber);
+  return line ? [line.courier, line.trackingNumber].filter(Boolean).join(" ") : undefined;
 }
 
 export class OrderError extends Error {}

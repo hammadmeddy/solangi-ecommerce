@@ -9,6 +9,7 @@ import { CategoryMedia } from "@/components/media/CategoryIcon";
 import { useToast } from "@/components/ui/Toaster";
 import { modeLabel } from "@/lib/modes-catalog";
 import { productMode, type DemoProduct } from "@/lib/products";
+import { ProductReviews } from "./ProductReviews";
 
 export function ProductDetail({ product }: { product: DemoProduct }) {
   const t = useTranslations("Catalog");
@@ -149,6 +150,7 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
           </p>
         </div>
       </div>
+      <ProductReviews productId={product.id} />
     </div>
   );
 }

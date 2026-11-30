@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toaster";
 import { StatusPill } from "@/components/admin/AdminBits";
 import { CustomerShell } from "./CustomerShell";
 import { isOrderStatus } from "@/lib/order-status";
+import { ReturnRequestForm } from "./ReturnRequestForm";
 
 const STEPS = ["placed", "packed", "shipped", "delivered"] as const;
 
@@ -22,6 +23,7 @@ export function CustomerOrders() {
   const { orders, ready, refreshOrders, cancelOrder } = useCustomer();
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [returningId, setReturningId] = useState<string | null>(null);
 
   // Pick up status changes made by sellers/admin since the provider loaded.
   useEffect(() => {
@@ -112,17 +114,78 @@ export function CustomerOrders() {
                         </ol>
                       ) : null}
                       {order.lines?.length ? (
-                        <ul className="grid gap-1">
+                        <ul className="grid gap-2">
                           {order.lines.map((line) => (
-                            <li key={line.id ?? line.name} className="flex justify-between gap-2">
-                              <span>
-                                {line.name} × {line.qty}
+                            <li key={line.id ?? line.name} className="grid gap-0.5">
+                              <span className="flex justify-between gap-2">
+                                <span>
+                                  {line.name} × {line.qty}
+                                </span>
+                                <span>{format(line.pricePkr * line.qty)}</span>
                               </span>
-                              <span>{format(line.pricePkr * line.qty)}</span>
+                              {line.trackingNumber ? (
+                                <span className="text-xs text-[var(--teal)]">
+                                  {t("trackingLabel")}: {line.courier ? `${line.courier} · ` : ""}
+                                  <strong>{line.trackingNumber}</strong>
+                                </span>
+                              ) : null}
+                              {order.status === "delivered" && line.productId ? (
+                                <Link
+                                  href={`/product/${line.productId}#reviews`}
+                                  className="w-fit text-xs font-semibold text-[var(--teal)] hover:underline"
+                                >
+                                  {t("writeReview")}
+                                </Link>
+                              ) : null}
                             </li>
                           ))}
                         </ul>
                       ) : null}
+                      {order.discountPkr ? (
+                        <p className="flex justify-between text-[var(--teal)]">
+                          <span>
+                            {t("discountLine")} {order.couponCode ? `(${order.couponCode})` : ""}
+                          </span>
+                          <span>−{format(order.discountPkr)}</span>
+                        </p>
+                      ) : null}
+                      {order.returnStatus ? (
+                        <p className="text-sm">
+                          {t("returnStatusLabel")}:{" "}
+                          <StatusPill status={order.returnStatus} label={t(`returnStatus.${order.returnStatus}`)} />{" "}
+                          <Link href="/account/returns" className="text-xs font-semibold text-[var(--teal)] hover:underline">
+                            {t("viewReturns")}
+                          </Link>
+                        </p>
+                      ) : order.canReturn ? (
+                        returningId === order.id ? (
+                          <ReturnRequestForm
+                            orderId={order.id}
+                            onDone={async () => {
+                              setReturningId(null);
+                              await refreshOrders().catch(() => undefined);
+                            }}
+                            onCancel={() => setReturningId(null)}
+                          />
+                        ) : (
+                          <p className="text-xs text-[var(--muted)]">
+                            <button
+                              type="button"
+                              onClick={() => setReturningId(order.id)}
+                              className="font-semibold text-[var(--teal)] hover:underline"
+                            >
+                              {t("requestReturn")}
+                            </button>{" "}
+                            · {t("returnUntil", { date: order.returnUntil ?? "" })}
+                          </p>
+                        )
+                      ) : null}
+                      <Link
+                        href={`/account/support?order=${order.id}`}
+                        className="w-fit text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] hover:underline"
+                      >
+                        {t("helpWithOrder")}
+                      </Link>
                       <p className="text-xs text-[var(--muted)]">
                         <strong>{t("deliverTo")}:</strong> {order.addressLabel}
                       </p>

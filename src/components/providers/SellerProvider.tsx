@@ -50,7 +50,11 @@ type SellerContextValue = {
   saveListing: (input: ListingInput) => Promise<SellerListing>;
   removeListing: (id: string) => Promise<void>;
   orders: SellerOrder[];
-  advanceOrder: (orderId: string, status: "packed" | "shipped") => Promise<void>;
+  advanceOrder: (
+    orderId: string,
+    status: "packed" | "shipped",
+    tracking?: { courier: string; trackingNumber: string },
+  ) => Promise<void>;
   earnings: SellerEarnings | null;
   refresh: () => Promise<void>;
 };
@@ -154,11 +158,15 @@ export function SellerProvider({ children }: { children: React.ReactNode }) {
     setListings((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const advanceOrder = useCallback(async (orderId: string, status: "packed" | "shipped") => {
+  const advanceOrder = useCallback(async (
+    orderId: string,
+    status: "packed" | "shipped",
+    tracking?: { courier: string; trackingNumber: string },
+  ) => {
     const res = await apiSend<{ order: SellerOrder }>(
       "PATCH",
       `/api/seller/orders/${encodeURIComponent(orderId)}`,
-      { status },
+      { status, ...(tracking ?? {}) },
     );
     setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
   }, []);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
+import { logActivity } from "@/lib/activity";
 
 const bodySchema = z.object({
   id: z.string().optional(),
@@ -80,6 +81,7 @@ export async function POST(req: Request) {
     saved = await prisma.address.create({ data: { ...data, userId } });
   }
 
+  await logActivity(userId, "address", saved.label, req);
   return jsonOk({ address: toClient(saved) });
 }
 
@@ -93,5 +95,6 @@ export async function DELETE(req: Request) {
   await prisma.address.deleteMany({
     where: { id, userId: auth.session.sub },
   });
+  await logActivity(auth.session.sub, "address", "removed", req);
   return jsonOk({ ok: true });
 }

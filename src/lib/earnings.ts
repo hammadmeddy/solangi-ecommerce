@@ -24,7 +24,11 @@ export async function sellerBalances(sellerIds?: string[]): Promise<Map<string, 
   const sellerFilter = sellerIds ? { in: sellerIds } : { not: null };
   const [delivered, open, payouts] = await Promise.all([
     prisma.orderItem.findMany({
-      where: { sellerId: sellerFilter, order: { status: "delivered" } },
+      // A refunded return takes the whole order out of the seller's earnings.
+      where: {
+        sellerId: sellerFilter,
+        order: { status: "delivered", returns: { none: { status: "refunded" } } },
+      },
       select: { sellerId: true, qty: true, pricePkr: true, commissionPkr: true },
     }),
     prisma.orderItem.findMany({

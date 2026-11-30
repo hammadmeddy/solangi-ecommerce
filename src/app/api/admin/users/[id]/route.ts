@@ -42,7 +42,7 @@ export async function GET(_req: Request, { params }: Params) {
       createdAt: user.createdAt.toISOString(),
       store: user.store,
       addresses: user.addresses,
-      orders: user.orders.map(toClientOrder),
+      orders: user.orders.map((o) => toClientOrder(o)),
     },
   });
 }

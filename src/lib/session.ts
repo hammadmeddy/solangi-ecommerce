@@ -9,6 +9,8 @@ export type SessionPayload = {
   phone: string;
   name: string;
   role: AuthRole;
+  /** User.sessionVersion when this cookie was issued ("sign out everywhere" bumps it). */
+  sv?: number;
 };
 
 function secretKey() {
@@ -21,6 +23,7 @@ export async function signSession(payload: SessionPayload): Promise<string> {
     phone: payload.phone,
     name: payload.name,
     role: payload.role,
+    sv: payload.sv ?? 0,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
@@ -38,6 +41,7 @@ export async function verifySession(token: string): Promise<SessionPayload | nul
       phone: payload.phone,
       name: typeof payload.name === "string" ? payload.name : "Solangi Member",
       role: (payload.role as AuthRole) || "customer",
+      sv: typeof payload.sv === "number" ? payload.sv : 0,
     };
   } catch {
     return null;

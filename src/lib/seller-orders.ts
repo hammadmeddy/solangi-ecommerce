@@ -44,6 +44,8 @@ export function toSellerOrder(order: Order & { items: OrderItem[] }, sellerId: s
     totalPkr: mine.reduce((sum, i) => sum + i.qty * i.pricePkr, 0),
     commissionPkr: mine.reduce((sum, i) => sum + i.commissionPkr, 0),
     summary: mine.map((i) => `${i.name} × ${i.qty}`).join(" · "),
+    courier: mine.find((i) => i.courier)?.courier ?? null,
+    trackingNumber: mine.find((i) => i.trackingNumber)?.trackingNumber ?? null,
     lines: mine.map((i) => ({
       id: i.id,
       name: i.name,

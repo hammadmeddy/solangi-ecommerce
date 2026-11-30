@@ -24,10 +24,18 @@ export async function getActiveSession(): Promise<SessionPayload | null> {
   if (!session) return null;
   const user = await prisma.user.findUnique({
     where: { id: session.sub },
-    select: { id: true, phone: true, name: true, role: true, status: true },
+    select: { id: true, phone: true, name: true, role: true, status: true, sessionVersion: true },
   });
   if (!user || user.status !== "active") return null;
-  return { sub: user.id, phone: user.phone, name: user.name, role: user.role as AuthRole };
+  // Signed out everywhere after this cookie was issued.
+  if ((session.sv ?? 0) !== user.sessionVersion) return null;
+  return {
+    sub: user.id,
+    phone: user.phone,
+    name: user.name,
+    role: user.role as AuthRole,
+    sv: user.sessionVersion,
+  };
 }
 
 export async function requireRoles(
@@ -36,7 +44,15 @@ export async function requireRoles(
   const raw = await getSession();
   if (!raw) return { error: jsonError("Sign in required", 401) };
   const session = await getActiveSession();
-  if (!session) return { error: jsonError("This account is suspended or no longer exists", 403) };
+  if (!session) {
+    const user = await prisma.user.findUnique({ where: { id: raw.sub }, select: { status: true } });
+    return {
+      error:
+        user?.status === "suspended"
+          ? jsonError("This account is suspended. Contact Solangi support.", 403)
+          : jsonError("Your session has ended. Please sign in again.", 401),
+    };
+  }
   if (!roles.includes(session.role)) return { error: jsonError("Not allowed", 403) };
   return { session };
 }

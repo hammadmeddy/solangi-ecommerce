@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { NotificationBell } from "./NotificationBell";
 import { useCart } from "@/components/providers/CartProvider";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
 import { LocaleSwitcher } from "./LocaleSwitcher";
@@ -82,6 +83,7 @@ export function Header() {
               {user?.role === "admin" ? t("admin") : t("account")}
             </span>
           </Link>
+          <NotificationBell />
           <Link
             href="/cart"
             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[0.8125rem] font-medium hover:bg-white/70"

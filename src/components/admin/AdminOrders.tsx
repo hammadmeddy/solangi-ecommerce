@@ -55,12 +55,19 @@ export function AdminOrders() {
 
   async function updateStatus(order: PlacedOrder, status: OrderStatusValue) {
     if (status === "cancelled" && !confirm(t("confirmCancelOrder", { id: order.id }))) return;
+    await patchOrder(order, { status });
+  }
+
+  async function patchOrder(
+    order: PlacedOrder,
+    body: { status?: OrderStatusValue; courier?: string; trackingNumber?: string },
+  ) {
     setSavingId(order.id);
     try {
       const data = await apiSend<{ order: PlacedOrder }>(
         "PATCH",
         `/api/orders/${encodeURIComponent(order.id)}`,
-        { status },
+        body,
       );
       setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, ...data.order } : o)));
       toast.success(t("orderUpdated"));
@@ -134,9 +141,37 @@ export function AdminOrders() {
                           ) : null}
                           {format(line.pricePkr * line.qty)}
                         </span>
+                        {line.trackingNumber ? (
+                          <span className="basis-full text-[var(--teal)]">
+                            {tc("trackingLabel")}: {line.courier ? `${line.courier} · ` : ""}
+                            {line.trackingNumber}
+                          </span>
+                        ) : null}
                       </li>
                     ))}
+                    {order.discountPkr ? (
+                      <li className="flex justify-between gap-2 text-[var(--teal)]">
+                        <span>
+                          {tc("discountLine")} {order.couponCode ? `(${order.couponCode})` : ""}
+                        </span>
+                        <span>−{format(order.discountPkr)}</span>
+                      </li>
+                    ) : null}
+                    {order.returnStatus ? (
+                      <li>
+                        {tc("returnStatusLabel")}:{" "}
+                        <StatusPill status={order.returnStatus} label={tc(`returnStatus.${order.returnStatus}`)} />
+                      </li>
+                    ) : null}
                   </ul>
+                ) : null}
+                {open && order.status !== "cancelled" && order.status !== "placed" ? (
+                  <TrackingForm
+                    key={order.id}
+                    disabled={savingId === order.id}
+                    initial={order.lines?.find((l) => l.trackingNumber && !l.sellerId) ?? order.lines?.find((l) => l.trackingNumber)}
+                    onSave={(courier, trackingNumber) => void patchOrder(order, { courier, trackingNumber })}
+                  />
                 ) : null}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -162,5 +197,50 @@ export function AdminOrders() {
         </div>
       )}
     </AdminShell>
+  );
+}
+
+function TrackingForm({
+  initial,
+  disabled,
+  onSave,
+}: {
+  initial?: { courier?: string | null; trackingNumber?: string | null };
+  disabled: boolean;
+  onSave: (courier: string, trackingNumber: string) => void;
+}) {
+  const t = useTranslations("Admin");
+  const [courier, setCourier] = useState(initial?.courier ?? "");
+  const [tracking, setTracking] = useState(initial?.trackingNumber ?? "");
+  return (
+    <form
+      className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(courier.trim(), tracking.trim());
+      }}
+    >
+      <input
+        value={courier}
+        onChange={(e) => setCourier(e.target.value)}
+        placeholder={t("courierPlaceholder")}
+        aria-label={t("courier")}
+        className={inputClass}
+      />
+      <input
+        value={tracking}
+        onChange={(e) => setTracking(e.target.value)}
+        placeholder={t("trackingPlaceholder")}
+        aria-label={t("trackingNumber")}
+        className={inputClass}
+      />
+      <button
+        type="submit"
+        disabled={disabled}
+        className="rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold hover:border-[var(--teal)] disabled:opacity-50"
+      >
+        {t("saveTracking")}
+      </button>
+    </form>
   );
 }
