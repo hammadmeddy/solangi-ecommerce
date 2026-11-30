@@ -10,7 +10,7 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
-    "postinstall": "prisma generate && node scripts/prepare-db.mjs",
+    "postinstall": "prisma generate",
     "test:cart": "tsx scripts/check-cart-sync.ts"
   },
   "prisma": {
