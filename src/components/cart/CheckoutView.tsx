@@ -10,7 +10,7 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { AuthButton } from "@/components/auth/AuthField";
 import { useToast } from "@/components/ui/Toaster";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
-import { apiPost } from "@/lib/api-client";
+import { apiGet, apiPost } from "@/lib/api-client";
 
 type AppliedCoupon = { code: string; discountPkr: number; description: string };
 
@@ -29,6 +29,15 @@ export function CheckoutView() {
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [couponError, setCouponError] = useState("");
   const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    apiGet<{ balancePkr: number }>("/api/wallet")
+      .then((d) => setWalletBalance(d.balancePkr))
+      .catch(() => undefined);
+  }, [user]);
 
   // A changed basket can change the discount, so ask again.
   const basketKey = lines.map((l) => `${l.productId}:${l.qty}`).join(",");
@@ -75,6 +84,9 @@ export function CheckoutView() {
     [addresses, addressId],
   );
 
+  const totalPkr = subtotalPkr - (coupon?.discountPkr ?? 0);
+  const walletPay = useWallet ? Math.min(walletBalance, totalPkr) : 0;
+
   if (!authReady || !ready || !user) {
     return (
       <PremiumLoader label={t("loading")} />
@@ -107,6 +119,7 @@ export function CheckoutView() {
         customerName: selected.fullName,
         phone: selected.phone,
         couponCode: coupon?.code,
+        useWallet,
       });
       router.push(`/checkout/success?order=${order.id}`);
     } catch (err) {
@@ -255,8 +268,32 @@ export function CheckoutView() {
           ) : null}
           <div className="mb-2 flex justify-between border-t border-[var(--line)] pt-2 text-sm">
             <span className="font-semibold">{t("total")}</span>
-            <span className="font-bold">{format(subtotalPkr - (coupon?.discountPkr ?? 0))}</span>
+            <span className="font-bold">{format(totalPkr)}</span>
           </div>
+          {walletBalance > 0 ? (
+            <label className="mb-2 flex cursor-pointer items-start gap-2 rounded-xl border border-[var(--line)] bg-[var(--mist)]/40 px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                checked={useWallet}
+                onChange={(e) => setUseWallet(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-[var(--teal)]"
+              />
+              <span>
+                {t("useWallet", { amount: format(walletBalance) })}
+                {useWallet ? (
+                  <span className="block text-xs text-[var(--teal)]">
+                    {t("walletPays", { amount: format(walletPay) })}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          ) : null}
+          {useWallet && walletPay > 0 ? (
+            <div className="mb-2 flex justify-between text-sm">
+              <span className="font-semibold">{t("payOnDelivery")}</span>
+              <span className="font-bold">{format(totalPkr - walletPay)}</span>
+            </div>
+          ) : null}
           <p className="mb-5 text-xs text-[var(--muted)]">{t("codConfirm")}</p>
           {error ? <p className="mb-3 text-sm text-[var(--sale)]">{error}</p> : null}
           <AuthButton type="submit" disabled={placing}>{t("placeOrder")}</AuthButton>

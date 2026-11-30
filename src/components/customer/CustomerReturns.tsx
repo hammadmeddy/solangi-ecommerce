@@ -53,6 +53,7 @@ export function CustomerReturns() {
               {r.status === "approved" || r.status === "refunded" ? (
                 <p className="mt-2 font-semibold text-[var(--teal)]">
                   {t(r.status === "refunded" ? "refundedAmount" : "refundAmount")}: {format(r.refundPkr)}
+                  {r.status === "refunded" && r.refundMethod === "wallet" ? ` · ${t("toWallet")}` : ""}
                 </p>
               ) : null}
               {r.adminNote ? (

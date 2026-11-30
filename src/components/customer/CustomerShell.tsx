@@ -12,6 +12,7 @@ const NAV = [
   { href: "/account/addresses" as const, key: "navAddresses" as const },
   { href: "/account/orders" as const, key: "navOrders" as const },
   { href: "/account/returns" as const, key: "navReturns" as const },
+  { href: "/account/wallet" as const, key: "navWallet" as const },
   { href: "/account/wishlist" as const, key: "navWishlist" as const },
   { href: "/account/notifications" as const, key: "navNotifications" as const },
   { href: "/account/support" as const, key: "navSupport" as const },

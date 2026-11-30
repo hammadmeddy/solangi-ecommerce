@@ -23,6 +23,8 @@ export type PlacedOrder = {
   updatedAt?: string;
   couponCode?: string | null;
   discountPkr?: number;
+  walletPaidPkr?: number;
+  codDuePkr?: number;
   deliveredAt?: string | null;
   returnStatus?: string | null;
   canReturn?: boolean;

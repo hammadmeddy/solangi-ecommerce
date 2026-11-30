@@ -26,6 +26,7 @@ export function toClientReturn(r: ReturnRow) {
     imageUrl: r.imageUrl,
     status: r.status,
     refundPkr: r.refundPkr,
+    refundMethod: r.refundMethod,
     adminNote: r.adminNote,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),

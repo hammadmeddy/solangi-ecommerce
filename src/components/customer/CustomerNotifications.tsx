@@ -60,9 +60,18 @@ export function CustomerNotifications() {
           (d.tracking ? ` · ${t("trackingLabel")}: ${d.tracking}` : "")
         );
       case "return_update":
-        return t("notif.return_update", { order: String(d.order), status: t(`returnStatus.${status}`) });
+        return status === "refunded" && d.method === "wallet"
+          ? t("notif.return_refunded_wallet", { order: String(d.order), amount: format(Number(d.refundPkr ?? 0)) })
+          : t("notif.return_update", { order: String(d.order), status: t(`returnStatus.${status}`) });
       case "ticket_reply":
         return t("notif.ticket_reply", { ticket: String(d.ticket), subject: String(d.subject ?? "") });
+      case "wallet_credit":
+        return t("notif.wallet_credit", { amount: format(Number(d.amountPkr ?? 0)) });
+      case "withdrawal_update":
+        return t(status === "paid" ? "notif.withdrawal_paid" : "notif.withdrawal_rejected", {
+          amount: format(Number(d.amountPkr ?? 0)),
+          id: String(d.withdrawal ?? ""),
+        });
       case "review_update":
         return t(status === "approved" ? "notif.review_approved" : "notif.review_rejected", {
           product: String(d.product ?? ""),

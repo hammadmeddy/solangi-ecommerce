@@ -1,6 +1,7 @@
 import type { Order, OrderItem, Prisma, ReturnRequest } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { releaseCoupon } from "@/lib/coupons";
+import { postWallet } from "@/lib/wallet";
 
 type OrderWithItems = Order & { items: OrderItem[]; returns?: ReturnRequest[] };
 
@@ -40,6 +41,9 @@ export function toClientOrder(o: OrderWithItems, opts: { returnWindowDays?: numb
     phone: o.phone,
     couponCode: o.couponCode,
     discountPkr: o.discountPkr,
+    walletPaidPkr: o.walletPaidPkr,
+    /** What the rider collects in cash */
+    codDuePkr: o.totalPkr - o.walletPaidPkr,
     deliveredAt: o.deliveredAt?.toISOString() ?? null,
     returnStatus: latestReturn?.status ?? null,
     // A rejected return can't be requested again; anything else blocks a second one.
@@ -111,6 +115,16 @@ export async function setOrderStatus(orderId: string, status: string) {
     if (status === "cancelled" && existing.status !== "cancelled") {
       await restockOrder(orderId, tx);
       await releaseCoupon(existing.couponCode, tx);
+      // Money paid from the wallet goes straight back to it.
+      if (existing.walletPaidPkr > 0 && existing.userId) {
+        await postWallet(tx, {
+          userId: existing.userId,
+          amountPkr: existing.walletPaidPkr,
+          kind: "order_refund",
+          refType: "order",
+          refId: existing.publicId,
+        });
+      }
     }
     // Delivered/cancelled apply to every line. Earlier steps only pull lines
     // forward, so a seller who already shipped is not moved back.

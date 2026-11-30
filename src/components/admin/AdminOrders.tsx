@@ -157,6 +157,14 @@ export function AdminOrders() {
                         <span>−{format(order.discountPkr)}</span>
                       </li>
                     ) : null}
+                    {order.walletPaidPkr ? (
+                      <li className="flex justify-between gap-2">
+                        <span>{tc("paidFromWallet")}</span>
+                        <span>
+                          −{format(order.walletPaidPkr)} · {tc("cashOnDelivery")} {format(order.codDuePkr ?? 0)}
+                        </span>
+                      </li>
+                    ) : null}
                     {order.returnStatus ? (
                       <li>
                         {tc("returnStatusLabel")}:{" "}

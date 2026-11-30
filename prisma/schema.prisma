@@ -24,24 +24,28 @@ model User {
   emailOffers       Boolean  @default(false)
   /// Bumped by "sign out everywhere"; sessions carrying an older value are refused.
   sessionVersion    Int      @default(0)
+  /// Customer wallet balance in PKR; changed only together with a WalletTransaction row.
+  walletBalancePkr  Int      @default(0)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
   otps           OtpChallenge[]
   orders         Order[]
-  listings       Product[]       @relation("SellerProducts")
+  listings       Product[]           @relation("SellerProducts")
   store          SellerStore?
   cartItems      CartItem[]
   reviews        Review[]
   addresses      Address[]
   wishlist       WishlistItem[]
-  sales          OrderItem[]     @relation("SellerSales")
+  sales          OrderItem[]         @relation("SellerSales")
   payouts        Payout[]
   notifications  Notification[]
   returnRequests ReturnRequest[]
   tickets        SupportTicket[]
   ticketMessages TicketMessage[]
   activity       ActivityLog[]
+  walletTxns     WalletTransaction[] @relation("WalletOwner")
+  withdrawals    WithdrawalRequest[]
 }
 
 model OtpChallenge {
@@ -128,28 +132,30 @@ model SellerStore {
 }
 
 model Order {
-  id           String          @id @default(cuid())
-  publicId     String          @unique
-  userId       String?
-  user         User?           @relation(fields: [userId], references: [id])
+  id            String          @id @default(cuid())
+  publicId      String          @unique
+  userId        String?
+  user          User?           @relation(fields: [userId], references: [id])
   /// placed | packed | shipped | delivered | cancelled
-  status       String          @default("placed")
-  totalPkr     Int
-  itemCount    Int
-  summary      String
-  payment      String          @default("COD")
-  addressLabel String
-  customerName String?
-  phone        String?
+  status        String          @default("placed")
+  totalPkr      Int
+  itemCount     Int
+  summary       String
+  payment       String          @default("COD")
+  addressLabel  String
+  customerName  String?
+  phone         String?
   /// Coupon applied at checkout; totalPkr is already after the discount.
-  couponCode   String?
-  discountPkr  Int             @default(0)
-  deliveredAt  DateTime?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-  items        OrderItem[]
-  returns      ReturnRequest[]
-  tickets      SupportTicket[]
+  couponCode    String?
+  discountPkr   Int             @default(0)
+  /// Part of totalPkr paid from the wallet; the rest is cash on delivery.
+  walletPaidPkr Int             @default(0)
+  deliveredAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  items         OrderItem[]
+  returns       ReturnRequest[]
+  tickets       SupportTicket[]
 
   @@index([couponCode, userId])
 }
@@ -197,6 +203,7 @@ model SiteSetting {
   heroModes            String?
   defaultCommissionPct Int     @default(10)
   returnWindowDays     Int     @default(7)
+  minWithdrawalPkr     Int     @default(500)
 }
 
 model Address {
@@ -284,21 +291,23 @@ model Notification {
 }
 
 model ReturnRequest {
-  id        String   @id @default(cuid())
-  orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  id           String   @id @default(cuid())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
   /// damaged | wrong_item | not_as_described | changed_mind | other
-  reason    String
-  details   String   @db.Text
-  imageUrl  String?  @db.Text
+  reason       String
+  details      String   @db.Text
+  imageUrl     String?  @db.Text
   /// requested | approved | rejected | refunded
-  status    String   @default("requested")
-  refundPkr Int      @default(0)
-  adminNote String   @default("")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  status       String   @default("requested")
+  refundPkr    Int      @default(0)
+  /// manual (paid by hand) | wallet (credited to the customer\'s wallet)
+  refundMethod String   @default("manual")
+  adminNote    String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@index([status])
   @@index([userId])
@@ -367,4 +376,49 @@ model ActivityLog {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+/// Every change to a wallet balance. Positive = money in, negative = money out.
+model WalletTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation("WalletOwner", fields: [userId], references: [id], onDelete: Cascade)
+  amountPkr    Int
+  balanceAfter Int
+  /// refund | order_payment | order_refund | withdrawal | withdrawal_reversal | admin_credit | admin_debit
+  kind         String
+  note         String   @default("")
+  /// order | return | withdrawal — what this movement is about
+  refType      String?
+  refId        String?
+  /// Admin who made a manual adjustment
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([kind])
+}
+
+model WithdrawalRequest {
+  id            String    @id @default(cuid())
+  publicId      String    @unique
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  amountPkr     Int
+  /// jazzcash | easypaisa | bank
+  method        String
+  accountTitle  String
+  accountNumber String
+  bankName      String    @default("")
+  /// requested | paid | rejected
+  status        String    @default("requested")
+  adminNote     String    @default("")
+  /// Transfer reference the admin enters when paying
+  paidRef       String    @default("")
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([userId])
 }

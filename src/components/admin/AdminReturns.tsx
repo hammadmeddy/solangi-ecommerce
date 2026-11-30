@@ -39,7 +39,10 @@ export function AdminReturns() {
   const rows = filter ? all.filter((r) => r.status === filter) : all;
   const count = (s: string) => all.filter((r) => r.status === s).length;
 
-  async function act(r: ClientReturn, body: { action: "approve" | "reject" | "refunded"; refundPkr?: number; note?: string }) {
+  async function act(
+    r: ClientReturn,
+    body: { action: "approve" | "reject" | "refunded"; refundPkr?: number; note?: string; method?: "manual" | "wallet" },
+  ) {
     setBusyId(r.id);
     try {
       await apiSend("PATCH", `/api/admin/returns/${r.id}`, body);
@@ -99,6 +102,11 @@ export function AdminReturns() {
                     <img src={r.imageUrl} alt={t("returnPhoto")} className="h-24 w-24 rounded-lg object-cover" />
                   </a>
                 ) : null}
+                {r.status === "refunded" ? (
+                  <p className="mt-2 text-xs font-semibold text-[var(--teal)]">
+                    {format(r.refundPkr)} · {r.refundMethod === "wallet" ? t("refundedToWallet") : t("refundedByHand")}
+                  </p>
+                ) : null}
                 {r.adminNote ? (
                   <p className="mt-2 text-xs">
                     <strong>{t("note")}:</strong> {r.adminNote}
@@ -133,18 +141,32 @@ export function AdminReturns() {
                         </button>
                       </>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className={primaryBtn}
-                        onClick={() => {
-                          if (confirm(t("confirmRefunded", { amount: format(r.refundPkr), order: r.order }))) {
-                            void act(r, { action: "refunded" });
-                          }
-                        }}
-                      >
-                        {t("markRefunded", { amount: format(r.refundPkr) })}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className={primaryBtn}
+                          onClick={() => {
+                            if (confirm(t("confirmRefundWallet", { amount: format(r.refundPkr), order: r.order }))) {
+                              void act(r, { action: "refunded", method: "wallet" });
+                            }
+                          }}
+                        >
+                          {t("refundToWallet", { amount: format(r.refundPkr) })}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className={ghostBtn}
+                          onClick={() => {
+                            if (confirm(t("confirmRefunded", { amount: format(r.refundPkr), order: r.order }))) {
+                              void act(r, { action: "refunded", method: "manual" });
+                            }
+                          }}
+                        >
+                          {t("markRefunded", { amount: format(r.refundPkr) })}
+                        </button>
+                      </>
                     )}
                     <button
                       type="button"
