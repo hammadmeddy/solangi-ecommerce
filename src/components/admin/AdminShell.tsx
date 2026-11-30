@@ -15,6 +15,7 @@ const NAV = [
   { href: "/admin/payouts" as const, key: "navPayouts" as const },
   { href: "/admin/returns" as const, key: "navReturns" as const },
   { href: "/admin/wallets" as const, key: "navWallets" as const },
+  { href: "/admin/rewards" as const, key: "navRewards" as const },
   { href: "/admin/support" as const, key: "navSupport" as const },
   { href: "/admin/coupons" as const, key: "navCoupons" as const },
   { href: "/admin/reports" as const, key: "navReports" as const },

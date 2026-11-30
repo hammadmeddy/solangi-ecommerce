@@ -31,6 +31,17 @@ export function CheckoutView() {
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [walletBalance, setWalletBalance] = useState(0);
   const [useWallet, setUseWallet] = useState(false);
+  const [coinInfo, setCoinInfo] = useState<{ balance: number; value: number; maxPct: number } | null>(null);
+  const [useCoins, setUseCoins] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    apiGet<{ coinBalance: number; settings: { coinValuePkr: number; coinMaxRedeemPct: number } }>("/api/rewards")
+      .then((d) =>
+        setCoinInfo({ balance: d.coinBalance, value: d.settings.coinValuePkr, maxPct: d.settings.coinMaxRedeemPct }),
+      )
+      .catch(() => undefined);
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -84,7 +95,13 @@ export function CheckoutView() {
     [addresses, addressId],
   );
 
-  const totalPkr = subtotalPkr - (coupon?.discountPkr ?? 0);
+  // Same order of discounts as the server: coupon, then coins, then wallet.
+  const afterCoupon = subtotalPkr - (coupon?.discountPkr ?? 0);
+  const coinsUsable = coinInfo
+    ? Math.max(0, Math.min(coinInfo.balance, Math.floor(Math.floor((afterCoupon * coinInfo.maxPct) / 100) / coinInfo.value)))
+    : 0;
+  const coinDiscount = useCoins ? coinsUsable * (coinInfo?.value ?? 1) : 0;
+  const totalPkr = afterCoupon - coinDiscount;
   const walletPay = useWallet ? Math.min(walletBalance, totalPkr) : 0;
 
   if (!authReady || !ready || !user) {
@@ -120,6 +137,7 @@ export function CheckoutView() {
         phone: selected.phone,
         couponCode: coupon?.code,
         useWallet,
+        useCoins,
       });
       router.push(`/checkout/success?order=${order.id}`);
     } catch (err) {
@@ -264,6 +282,25 @@ export function CheckoutView() {
                 {t("discount")} ({coupon.code})
               </span>
               <span className="font-medium">−{format(coupon.discountPkr)}</span>
+            </div>
+          ) : null}
+          {coinsUsable > 0 ? (
+            <label className="mb-1 flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={useCoins}
+                onChange={(e) => setUseCoins(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-[var(--teal)]"
+              />
+              <span>
+                {t("useCoins", { coins: coinsUsable.toLocaleString(), amount: format(coinsUsable * (coinInfo?.value ?? 1)) })}
+              </span>
+            </label>
+          ) : null}
+          {coinDiscount ? (
+            <div className="mb-1 flex justify-between text-sm text-[var(--teal)]">
+              <span>{t("coinDiscount")}</span>
+              <span className="font-medium">−{format(coinDiscount)}</span>
             </div>
           ) : null}
           <div className="mb-2 flex justify-between border-t border-[var(--line)] pt-2 text-sm">

@@ -157,6 +157,12 @@ export function AdminOrders() {
                         <span>−{format(order.discountPkr)}</span>
                       </li>
                     ) : null}
+                    {order.coinDiscountPkr ? (
+                      <li className="flex justify-between gap-2 text-[var(--teal)]">
+                        <span>{tc("coinDiscountLine", { coins: order.coinsRedeemed ?? 0 })}</span>
+                        <span>−{format(order.coinDiscountPkr)}</span>
+                      </li>
+                    ) : null}
                     {order.walletPaidPkr ? (
                       <li className="flex justify-between gap-2">
                         <span>{tc("paidFromWallet")}</span>

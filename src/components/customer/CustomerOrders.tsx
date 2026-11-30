@@ -149,6 +149,17 @@ export function CustomerOrders() {
                           <span>−{format(order.discountPkr)}</span>
                         </p>
                       ) : null}
+                      {order.coinDiscountPkr ? (
+                        <p className="flex justify-between text-[var(--teal)]">
+                          <span>{t("coinDiscountLine", { coins: order.coinsRedeemed ?? 0 })}</span>
+                          <span>−{format(order.coinDiscountPkr)}</span>
+                        </p>
+                      ) : null}
+                      {order.coinsAwarded ? (
+                        <p className="text-xs font-semibold text-[var(--gold)]">
+                          {t("coinsEarnedLine", { coins: order.coinsAwarded })}
+                        </p>
+                      ) : null}
                       {order.walletPaidPkr ? (
                         <p className="flex justify-between">
                           <span>{t("paidFromWallet")}</span>

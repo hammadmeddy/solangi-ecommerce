@@ -7,6 +7,7 @@ import { checkCoupon, claimCoupon, CouponError } from "@/lib/coupons";
 import { notify } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
 import { postWallet, WalletError } from "@/lib/wallet";
+import { CoinError, coinSettings, postCoins, redeemable } from "@/lib/coins";
 
 // Prices, totals and sellers are worked out here from the database. The
 // client only says which products, how many, and where to deliver.
@@ -18,6 +19,8 @@ const placeSchema = z.object({
   couponCode: z.string().trim().max(40).optional(),
   /** Pay as much as possible from the wallet; any rest is cash on delivery. */
   useWallet: z.boolean().optional(),
+  /** Spend SBI Coins on this order (up to the admin's limit) */
+  useCoins: z.boolean().optional(),
   lines: z
     .array(
       z.object({
@@ -121,7 +124,16 @@ export async function POST(req: Request) {
         couponCode = checked.coupon.code;
         discountPkr = checked.discountPkr;
       }
-      const totalPkr = subtotalPkr - discountPkr;
+      // SBI Coins come off after the coupon; like coupons, Solangi carries the discount.
+      let coinsRedeemed = 0;
+      let coinDiscountPkr = 0;
+      if (parsed.data.useCoins && session?.sub) {
+        const me = await tx.user.findUnique({ where: { id: session.sub }, select: { coinBalance: true } });
+        const r = redeemable(me?.coinBalance ?? 0, subtotalPkr - discountPkr, await coinSettings(tx));
+        coinsRedeemed = r.coins;
+        coinDiscountPkr = r.discountPkr;
+      }
+      const totalPkr = subtotalPkr - discountPkr - coinDiscountPkr;
 
       let walletPaidPkr = 0;
       if (parsed.data.useWallet && session?.sub) {
@@ -156,6 +168,8 @@ export async function POST(req: Request) {
           couponCode,
           discountPkr,
           walletPaidPkr,
+          coinsRedeemed,
+          coinDiscountPkr,
           addressLabel: parsed.data.addressLabel,
           customerName: parsed.data.customerName || session?.name,
           phone: parsed.data.phone || session?.phone,
@@ -163,6 +177,15 @@ export async function POST(req: Request) {
         },
         include: { items: true },
       });
+      if (coinsRedeemed > 0 && session?.sub) {
+        await postCoins(tx, {
+          userId: session.sub,
+          amount: -coinsRedeemed,
+          kind: "redeemed",
+          refType: "order",
+          refId: publicId,
+        });
+      }
       if (walletPaidPkr > 0 && session?.sub) {
         await postWallet(tx, {
           userId: session.sub,
@@ -191,6 +214,7 @@ export async function POST(req: Request) {
     if (err instanceof OrderError) return jsonError(err.message, 409);
     if (err instanceof CouponError) return jsonError(err.message, 409);
     if (err instanceof WalletError) return jsonError(err.message, 409);
+    if (err instanceof CoinError) return jsonError(err.message, 409);
     console.error(err);
     return jsonError("Could not place order", 500);
   }
