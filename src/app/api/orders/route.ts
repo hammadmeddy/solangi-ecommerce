@@ -2,7 +2,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
-import { commissionPctFor, OrderError, toClientOrder } from "@/lib/order-map";
+import { commissionPctFor, OrderError, returnWindowDays, toClientOrder } from "@/lib/order-map";
+import { checkCoupon, claimCoupon, CouponError } from "@/lib/coupons";
+import { notify } from "@/lib/notify";
+import { logActivity } from "@/lib/activity";
 
 // Prices, totals and sellers are worked out here from the database. The
 // client only says which products, how many, and where to deliver.
@@ -11,6 +14,7 @@ const placeSchema = z.object({
   customerName: z.string().max(80).optional(),
   phone: z.string().max(20).optional(),
   payment: z.literal("COD").optional(),
+  couponCode: z.string().trim().max(40).optional(),
   lines: z
     .array(
       z.object({
@@ -26,14 +30,17 @@ export async function GET() {
   const session = await getActiveSession();
   if (!session) return jsonError("Unauthorized", 401);
 
-  const orders = await prisma.order.findMany({
-    where: session.role === "admin" ? {} : { userId: session.sub },
-    include: { items: true },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  });
+  const [orders, windowDays] = await Promise.all([
+    prisma.order.findMany({
+      where: session.role === "admin" ? {} : { userId: session.sub },
+      include: { items: true, returns: true },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
+    returnWindowDays(),
+  ]);
 
-  return jsonOk({ orders: orders.map(toClientOrder) });
+  return jsonOk({ orders: orders.map((o) => toClientOrder(o, { returnWindowDays: windowDays })) });
 }
 
 export async function POST(req: Request) {
@@ -101,7 +108,17 @@ export async function POST(req: Request) {
         });
       }
 
-      const totalPkr = items.reduce((sum, i) => sum + i.pricePkr * i.qty, 0);
+      const subtotalPkr = items.reduce((sum, i) => sum + i.pricePkr * i.qty, 0);
+      // The platform carries the discount: sellers are still paid on full line prices.
+      let couponCode: string | null = null;
+      let discountPkr = 0;
+      if (parsed.data.couponCode) {
+        const checked = await checkCoupon(parsed.data.couponCode, session?.sub, subtotalPkr, tx);
+        await claimCoupon(checked.coupon, tx);
+        couponCode = checked.coupon.code;
+        discountPkr = checked.discountPkr;
+      }
+      const totalPkr = subtotalPkr - discountPkr;
       const itemCount = items.reduce((sum, i) => sum + i.qty, 0);
       const summary = items
         .map((i) => `${i.name} × ${i.qty}`)
@@ -124,6 +141,8 @@ export async function POST(req: Request) {
           itemCount,
           summary,
           payment: "COD",
+          couponCode,
+          discountPkr,
           addressLabel: parsed.data.addressLabel,
           customerName: parsed.data.customerName || session?.name,
           phone: parsed.data.phone || session?.phone,
@@ -135,11 +154,14 @@ export async function POST(req: Request) {
 
     if (session?.sub) {
       await prisma.cartItem.deleteMany({ where: { userId: session.sub } });
+      await logActivity(session.sub, "order_placed", order.publicId, req);
+      await notify(session.sub, { type: "order_placed", order: order.publicId, totalPkr: order.totalPkr });
     }
 
     return jsonOk({ order: toClientOrder(order) });
   } catch (err) {
     if (err instanceof OrderError) return jsonError(err.message, 409);
+    if (err instanceof CouponError) return jsonError(err.message, 409);
     console.error(err);
     return jsonError("Could not place order", 500);
   }

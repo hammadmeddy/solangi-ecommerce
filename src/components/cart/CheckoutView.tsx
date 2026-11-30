@@ -10,6 +10,9 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { AuthButton } from "@/components/auth/AuthField";
 import { useToast } from "@/components/ui/Toaster";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
+import { apiPost } from "@/lib/api-client";
+
+type AppliedCoupon = { code: string; discountPkr: number; description: string };
 
 export function CheckoutView() {
   const t = useTranslations("Cart");
@@ -22,6 +25,36 @@ export function CheckoutView() {
   const [addressId, setAddressId] = useState("");
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
+  const [couponText, setCouponText] = useState("");
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+
+  // A changed basket can change the discount, so ask again.
+  const basketKey = lines.map((l) => `${l.productId}:${l.qty}`).join(",");
+  useEffect(() => {
+    setCoupon(null);
+  }, [basketKey]);
+
+  async function applyCoupon() {
+    const code = couponText.trim();
+    if (!code) return;
+    setCheckingCoupon(true);
+    setCouponError("");
+    try {
+      const res = await apiPost<AppliedCoupon>("/api/coupons/check", {
+        code,
+        lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
+      });
+      setCoupon({ code: res.code, discountPkr: res.discountPkr, description: res.description });
+      setCouponText(res.code);
+    } catch (err) {
+      setCoupon(null);
+      setCouponError(err instanceof Error ? err.message : t("couponInvalid"));
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
 
   useEffect(() => {
     if (authReady && !user) router.replace("/auth/login");
@@ -73,6 +106,7 @@ export function CheckoutView() {
         addressLabel: `${selected.label}: ${address}`.slice(0, 240),
         customerName: selected.fullName,
         phone: selected.phone,
+        couponCode: coupon?.code,
       });
       router.push(`/checkout/success?order=${order.id}`);
     } catch (err) {
@@ -159,9 +193,69 @@ export function CheckoutView() {
               </li>
             ))}
           </ul>
-          <div className="mb-2 flex justify-between border-t border-[var(--line)] pt-3 text-sm">
+          <div className="mb-3 border-t border-[var(--line)] pt-3">
+            <label htmlFor="coupon" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+              {t("couponLabel")}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="coupon"
+                value={couponText}
+                onChange={(e) => {
+                  setCouponText(e.target.value.toUpperCase());
+                  setCouponError("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void applyCoupon();
+                  }
+                }}
+                placeholder={t("couponPlaceholder")}
+                className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm uppercase outline-none focus:border-[var(--teal)]"
+              />
+              {coupon ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCoupon(null);
+                    setCouponText("");
+                  }}
+                  className="rounded-full border border-[var(--line)] px-3 text-sm font-semibold"
+                >
+                  {t("couponRemove")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={checkingCoupon || !couponText.trim()}
+                  onClick={() => void applyCoupon()}
+                  className="rounded-full bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--cream)] disabled:opacity-50"
+                >
+                  {t("couponApply")}
+                </button>
+              )}
+            </div>
+            {couponError ? <p className="mt-1.5 text-xs text-[var(--sale)]">{couponError}</p> : null}
+            {coupon?.description ? (
+              <p className="mt-1.5 text-xs text-[var(--teal)]">{coupon.description}</p>
+            ) : null}
+          </div>
+          <div className="mb-1 flex justify-between text-sm">
             <span className="text-[var(--muted)]">{t("subtotal")}</span>
-            <span className="font-bold">{format(subtotalPkr)}</span>
+            <span className="font-medium">{format(subtotalPkr)}</span>
+          </div>
+          {coupon ? (
+            <div className="mb-1 flex justify-between text-sm text-[var(--teal)]">
+              <span>
+                {t("discount")} ({coupon.code})
+              </span>
+              <span className="font-medium">−{format(coupon.discountPkr)}</span>
+            </div>
+          ) : null}
+          <div className="mb-2 flex justify-between border-t border-[var(--line)] pt-2 text-sm">
+            <span className="font-semibold">{t("total")}</span>
+            <span className="font-bold">{format(subtotalPkr - (coupon?.discountPkr ?? 0))}</span>
           </div>
           <p className="mb-5 text-xs text-[var(--muted)]">{t("codConfirm")}</p>
           {error ? <p className="mb-3 text-sm text-[var(--sale)]">{error}</p> : null}

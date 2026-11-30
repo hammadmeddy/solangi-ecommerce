@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
 import { setSessionCookie, signSession } from "@/lib/session";
 import type { AuthRole } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
 
 // Phone is the sign-in identity, so it is not editable here.
 const bodySchema = z.object({
@@ -32,8 +33,15 @@ export async function PATCH(req: Request) {
 
   // Keep the cookie's display name in step.
   await setSessionCookie(
-    await signSession({ sub: user.id, phone: user.phone, name: user.name, role: user.role as AuthRole }),
+    await signSession({
+      sub: user.id,
+      phone: user.phone,
+      name: user.name,
+      role: user.role as AuthRole,
+      sv: user.sessionVersion,
+    }),
   );
+  await logActivity(user.id, "profile", "", req);
 
   return jsonOk({
     user: {

@@ -21,6 +21,7 @@ export function SellerOrders() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("open");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [shipping, setShipping] = useState<{ id: string; courier: string; trackingNumber: string } | null>(null);
 
   if (!user || user.role !== "seller") {
     return (
@@ -35,10 +36,15 @@ export function SellerOrders() {
     tab === "all" ? true : tab === "open" ? isOpen(o.orderStatus) : !isOpen(o.orderStatus),
   );
 
-  async function move(orderId: string, status: "packed" | "shipped") {
+  async function move(
+    orderId: string,
+    status: "packed" | "shipped",
+    tracking?: { courier: string; trackingNumber: string },
+  ) {
     setBusyId(orderId);
     try {
-      await advanceOrder(orderId, status);
+      await advanceOrder(orderId, status, tracking);
+      setShipping(null);
       toast.success(t("orderMoved", { status: tc(`status.${status}`) }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("saveFailed"));
@@ -94,6 +100,46 @@ export function SellerOrders() {
                       ) : order.status === "placed" ? (
                         <p className="mt-2 text-xs text-[var(--muted)]">{t("addressAfterPack")}</p>
                       ) : null}
+                      {order.trackingNumber ? (
+                        <p className="mt-1 text-xs text-[var(--teal)]">
+                          {tc("trackingLabel")}: {order.courier ? `${order.courier} · ` : ""}
+                          {order.trackingNumber}
+                        </p>
+                      ) : null}
+                      {shipping?.id === order.id ? (
+                        <form
+                          className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void move(order.id, "shipped", {
+                              courier: shipping.courier.trim(),
+                              trackingNumber: shipping.trackingNumber.trim(),
+                            });
+                          }}
+                        >
+                          <input
+                            value={shipping.courier}
+                            onChange={(e) => setShipping({ ...shipping, courier: e.target.value })}
+                            placeholder={t("courierPlaceholder")}
+                            aria-label={t("courierLabel")}
+                            className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm"
+                          />
+                          <input
+                            value={shipping.trackingNumber}
+                            onChange={(e) => setShipping({ ...shipping, trackingNumber: e.target.value })}
+                            placeholder={t("trackingPlaceholder")}
+                            aria-label={t("trackingLabel")}
+                            className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm"
+                          />
+                          <button
+                            type="submit"
+                            disabled={busyId === order.id}
+                            className="rounded-full bg-[var(--ink)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cream)] disabled:opacity-50"
+                          >
+                            {t("confirmShipped")}
+                          </button>
+                        </form>
+                      ) : null}
                     </div>
                     <div className="text-right">
                       <p className="font-semibold">{format(order.totalPkr)}</p>
@@ -115,7 +161,7 @@ export function SellerOrders() {
                           <button
                             type="button"
                             disabled={busyId === order.id}
-                            onClick={() => void move(order.id, "shipped")}
+                            onClick={() => setShipping({ id: order.id, courier: "", trackingNumber: "" })}
                             className="rounded-full bg-[var(--ink)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cream)] disabled:opacity-50"
                           >
                             {t("markShipped")}

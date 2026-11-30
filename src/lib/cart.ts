@@ -21,6 +21,12 @@ export type PlacedOrder = {
   customerName?: string | null;
   phone?: string | null;
   updatedAt?: string;
+  couponCode?: string | null;
+  discountPkr?: number;
+  deliveredAt?: string | null;
+  returnStatus?: string | null;
+  canReturn?: boolean;
+  returnUntil?: string | null;
   lines?: {
     id?: string;
     productId: string | null;
@@ -29,6 +35,8 @@ export type PlacedOrder = {
     pricePkr: number;
     sellerId?: string | null;
     itemStatus?: string;
+    courier?: string | null;
+    trackingNumber?: string | null;
   }[];
 };
 

@@ -10,7 +10,7 @@ import { sendMail, smtpConfigured } from "@/lib/mail";
 
 export type EmailResult = { emailed: boolean; reason?: "no-email" | "smtp-off" | "failed" };
 
-type Recipient = { name: string; email: string | null };
+export type Recipient = { name: string; email: string | null };
 
 function siteUrl() {
   return (process.env.SOLANGI_SITE_URL || "https://solangiecommerce.com").replace(/\/+$/, "");
@@ -25,7 +25,7 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
-type Message = {
+export type Message = {
   subject: string;
   heading: string;
   lines: string[];
@@ -71,7 +71,7 @@ function render(to: Recipient, m: Message) {
   return { text, html };
 }
 
-async function deliver(to: Recipient, m: Message): Promise<EmailResult> {
+export async function deliver(to: Recipient, m: Message): Promise<EmailResult> {
   const email = to.email?.trim();
   if (!email) return { emailed: false, reason: "no-email" };
   if (!smtpConfigured()) {

@@ -9,7 +9,12 @@ export async function GET() {
   const user = await prisma.user.findUnique({ where: { id: session.sub } });
   if (!user || user.status !== "active") {
     await clearSessionCookie();
-    return jsonOk({ user: null, suspended: Boolean(user) });
+    return jsonOk({ user: null, suspended: user?.status === "suspended" });
+  }
+  // Signed out everywhere after this cookie was issued.
+  if ((session.sv ?? 0) !== user.sessionVersion) {
+    await clearSessionCookie();
+    return jsonOk({ user: null });
   }
 
   return jsonOk({
@@ -20,6 +25,7 @@ export async function GET() {
       email: user.email ?? undefined,
       city: user.city ?? undefined,
       role: user.role,
+      locale: user.locale,
     },
   });
 }

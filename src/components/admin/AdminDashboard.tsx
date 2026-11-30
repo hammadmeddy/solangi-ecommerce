@@ -19,6 +19,8 @@ type Stats = {
   deliveredPkr: number;
   commissionPkr: number;
   pendingPayoutPkr: number;
+  openReturns: number;
+  openTickets: number;
 };
 
 export function AdminDashboard() {
@@ -63,6 +65,18 @@ export function AdminDashboard() {
       title: t("queuePayouts"),
       count: stats?.pendingPayoutPkr ? 1 : 0,
       body: stats ? t("queuePayoutsBody", { amount: format(stats.pendingPayoutPkr) }) : "",
+    },
+    {
+      href: "/admin/returns" as const,
+      title: t("queueReturns"),
+      count: stats?.openReturns ?? 0,
+      body: t("queueReturnsBody"),
+    },
+    {
+      href: "/admin/support" as const,
+      title: t("queueSupport"),
+      count: stats?.openTickets ?? 0,
+      body: t("queueSupportBody"),
     },
   ];
 

@@ -56,6 +56,8 @@ export type SellerOrder = {
   totalPkr: number;
   commissionPkr: number;
   summary: string;
+  courier: string | null;
+  trackingNumber: string | null;
   lines: { id: string; name: string; qty: number; pricePkr: number; itemStatus: string }[];
 };
 

@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/api-map";
 import { setSessionCookie, signSession } from "@/lib/session";
 import type { AuthRole } from "@/lib/auth";
 import { isAdminPhone } from "@/lib/api-auth";
+import { logActivity } from "@/lib/activity";
 
 const bodySchema = z.object({
   phone: z.string().min(10).max(20),
@@ -83,8 +84,10 @@ export async function POST(req: Request) {
       phone: user.phone,
       name: user.name,
       role,
+      sv: user.sessionVersion,
     });
     await setSessionCookie(token);
+    await logActivity(user.id, "login", "", req);
 
     return jsonOk({
       user: {
