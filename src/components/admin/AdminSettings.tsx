@@ -7,6 +7,7 @@ import { useAdminMedia } from "@/components/providers/AdminMediaProvider";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toaster";
+import { AdminCategoryCommission } from "./AdminCategoryCommission";
 
 export function AdminSettings() {
   const t = useTranslations("Admin");
@@ -99,7 +100,7 @@ export function AdminSettings() {
             type="submit"
             className="rounded-full bg-[var(--ink)] px-5 py-2.5 text-sm font-semibold text-[var(--cream)]"
           >
-            {t("save")}
+            {t("saveAnnouncement")}
           </button>
           {saved ? <span className="text-sm text-[var(--teal)]">{t("saved")}</span> : null}
         </div>
@@ -128,6 +129,8 @@ export function AdminSettings() {
           </button>
         </div>
       </form>
+
+      <AdminCategoryCommission />
 
       <form className="mt-10 grid gap-2 border-t border-[var(--line)] pt-6" onSubmit={onSaveReturns}>
         <h2 className="text-sm font-semibold">{t("returnWindowTitle")}</h2>

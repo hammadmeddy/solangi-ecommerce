@@ -116,7 +116,7 @@ export function AdminRewards() {
     setRanks((cur) => cur.map((r) => (r.level === level ? { ...r, ...patch } : r)));
   const rankName = (level: number) => snap?.ranks.find((r) => r.level === level)?.name ?? tr("noRank");
 
-  const settingField = (key: keyof Settings, label: string, suffix: string, hint: string) =>
+  const settingField = (key: keyof Settings, label: string, suffix: string, hint: string, step: string = "1") =>
     settings ? (
       <label className="grid gap-1 text-xs font-medium">
         {label}
@@ -124,6 +124,7 @@ export function AdminRewards() {
           <input
             type="number"
             min={0}
+            step={step}
             required
             value={settings[key]}
             onChange={(e) => setSettings({ ...settings, [key]: e.target.value })}
@@ -166,7 +167,7 @@ export function AdminRewards() {
             <h2 className="font-display text-lg font-semibold">{t("coinRules")}</h2>
             <div className="grid gap-4 sm:grid-cols-3">
               {settingField("coinSharePct", t("coinSharePct"), "%", t("coinSharePctHint"))}
-              {settingField("coinValuePkr", t("coinValuePkr"), "Rs", t("coinValuePkrHint"))}
+              {settingField("coinValuePkr", t("coinValuePkr"), "Rs", t("coinValuePkrHint"), "0.01")}
               {settingField("coinMaxRedeemPct", t("coinMaxRedeemPct"), "%", t("coinMaxRedeemPctHint"))}
               {settingField("referrerCoins", t("referrerCoins"), "🪙", t("referrerCoinsHint"))}
               {settingField("refereeCoins", t("refereeCoins"), "🪙", t("refereeCoinsHint"))}

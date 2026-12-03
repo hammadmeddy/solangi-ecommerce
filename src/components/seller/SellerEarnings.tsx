@@ -7,6 +7,7 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { EmptyState, StatCard, StatusPill } from "@/components/admin/AdminBits";
 import { SellerShell } from "./SellerShell";
+import { SellerCommissionRates } from "./SellerCommissionRates";
 
 export function SellerEarnings() {
   const t = useTranslations("Seller");
@@ -33,7 +34,11 @@ export function SellerEarnings() {
             <StatCard
               label={t("earnCommission")}
               value={format(earnings.commissionPkr)}
-              hint={t("earnCommissionHint", { pct: earnings.commissionPct })}
+              hint={
+                earnings.commissionPct != null
+                  ? t("earnCommissionHint", { pct: earnings.commissionPct })
+                  : t("earnCommissionByCategory")
+              }
             />
             <StatCard label={t("earnPaid")} value={format(earnings.paidPkr)} />
             <StatCard
@@ -67,6 +72,7 @@ export function SellerEarnings() {
               ))}
             </ul>
           )}
+          <SellerCommissionRates />
         </>
       )}
     </SellerShell>

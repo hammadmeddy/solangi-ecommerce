@@ -82,7 +82,7 @@ export async function coinSettings(tx: Prisma.TransactionClient = prisma) {
     where: { id: "solo" },
     select: {
       coinSharePct: true,
-      coinValuePkr: true,
+      coinValuePaisa: true,
       coinMaxRedeemPct: true,
       referrerCoins: true,
       refereeCoins: true,
@@ -90,7 +90,7 @@ export async function coinSettings(tx: Prisma.TransactionClient = prisma) {
   });
   return {
     coinSharePct: s?.coinSharePct ?? 20,
-    coinValuePkr: Math.max(1, s?.coinValuePkr ?? 1),
+    coinValuePaisa: Math.max(1, s?.coinValuePaisa ?? 50),
     coinMaxRedeemPct: s?.coinMaxRedeemPct ?? 50,
     referrerCoins: s?.referrerCoins ?? 100,
     refereeCoins: s?.refereeCoins ?? 50,
@@ -98,15 +98,24 @@ export async function coinSettings(tx: Prisma.TransactionClient = prisma) {
 }
 
 /** Coins worth `sharePct`% of the commission on these lines. */
-export function coinsFor(commissionPkr: number, sharePct: number, coinValuePkr: number) {
-  return Math.max(0, Math.floor((commissionPkr * sharePct) / 100 / Math.max(1, coinValuePkr)));
+/** Coins worth `sharePct`% of the commission, at `coinValuePaisa` per coin (50 = Rs 0.50). */
+export function coinsFor(commissionPkr: number, sharePct: number, coinValuePaisa: number) {
+  // commission × pct/100 is the PKR share; ×100 for paisa; ÷ paisa per coin.
+  return Math.max(0, Math.floor((commissionPkr * sharePct) / Math.max(1, coinValuePaisa)));
 }
 
 /** How many coins this order may use, and the PKR discount they give. */
-export function redeemable(balance: number, totalPkr: number, s: { coinValuePkr: number; coinMaxRedeemPct: number }) {
+/**
+ * How many coins this order may use, and the whole-rupee discount they give.
+ * Only as many coins as make whole rupees are taken (at Rs 0.50, an odd coin stays).
+ */
+export function redeemable(balance: number, totalPkr: number, s: { coinValuePaisa: number; coinMaxRedeemPct: number }) {
+  const paisa = Math.max(1, s.coinValuePaisa);
   const maxPkr = Math.floor((totalPkr * s.coinMaxRedeemPct) / 100);
-  const coins = Math.max(0, Math.min(balance, Math.floor(maxPkr / s.coinValuePkr)));
-  return { coins, discountPkr: coins * s.coinValuePkr };
+  const maxCoins = Math.max(0, Math.min(balance, Math.floor((maxPkr * 100) / paisa)));
+  const discountPkr = Math.floor((maxCoins * paisa) / 100);
+  const coins = Math.ceil((discountPkr * 100) / paisa);
+  return { coins: discountPkr > 0 ? coins : 0, discountPkr };
 }
 
 export type RankUp = { userId: string; level: number; name: string; rewardPkr: number };
@@ -177,7 +186,7 @@ export async function awardOrderCoins(orderId: string): Promise<CoinEvents> {
     const commission = order.items
       .filter((i) => i.sellerId)
       .reduce((sum, i) => sum + i.commissionPkr, 0);
-    const coins = coinsFor(commission, s.coinSharePct, s.coinValuePkr);
+    const coins = coinsFor(commission, s.coinSharePct, s.coinValuePaisa);
     if (coins > 0) {
       // Conditional so two "delivered" clicks can't both pay.
       const claimed = await tx.order.updateMany({

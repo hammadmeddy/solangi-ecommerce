@@ -2,7 +2,6 @@ import { prisma } from "@/lib/db";
 import { jsonOk } from "@/lib/api-map";
 import { requireApprovedSeller } from "@/lib/api-auth";
 import { sellerBalances } from "@/lib/earnings";
-import { commissionPctFor } from "@/lib/order-map";
 import type { SellerEarnings } from "@/lib/seller";
 
 export async function GET() {
@@ -13,7 +12,9 @@ export async function GET() {
   const [balances, payouts, commissionPct] = await Promise.all([
     sellerBalances([sellerId]),
     prisma.payout.findMany({ where: { sellerId }, orderBy: { createdAt: "desc" }, take: 100 }),
-    commissionPctFor(sellerId),
+    prisma.sellerStore
+      .findUnique({ where: { userId: sellerId }, select: { commissionPct: true } })
+      .then((s) => s?.commissionPct ?? null),
   ]);
   const b = balances.get(sellerId)!;
 
