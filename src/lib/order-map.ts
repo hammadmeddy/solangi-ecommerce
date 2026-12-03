@@ -69,9 +69,14 @@ export function toClientOrder(o: OrderWithItems, opts: { returnWindowDays?: numb
 
 export type ClientOrder = ReturnType<typeof toClientOrder>;
 
-/** Commission % for a seller: their store override, else the site default. */
+/**
+ * Commission % on a seller's product: the seller's own rate if the admin set
+ * one, else the product category's rate, else the site default.
+ * Solangi's own products (no seller) carry no commission.
+ */
 export async function commissionPctFor(
   sellerId: string | null,
+  categoryId?: string | null,
   tx: Prisma.TransactionClient = prisma,
 ): Promise<number> {
   if (!sellerId) return 0;
@@ -80,6 +85,13 @@ export async function commissionPctFor(
     select: { commissionPct: true },
   });
   if (store?.commissionPct != null) return store.commissionPct;
+  if (categoryId) {
+    const category = await tx.category.findUnique({
+      where: { id: categoryId },
+      select: { commissionPct: true },
+    });
+    if (category?.commissionPct != null) return category.commissionPct;
+  }
   const site = await tx.siteSetting.findUnique({
     where: { id: "solo" },
     select: { defaultCommissionPct: true },

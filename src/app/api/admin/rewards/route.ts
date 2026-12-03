@@ -17,8 +17,9 @@ async function snapshot() {
     prisma.rewardGrant.aggregate({ _sum: { amountPkr: true }, _count: true }),
     prisma.user.groupBy({ by: ["rankLevel"], _count: { _all: true } }),
   ]);
+  const { coinValuePaisa, ...rest } = settings;
   return {
-    settings,
+    settings: { ...rest, coinValuePkr: coinValuePaisa / 100 },
     ranks,
     grants: grants.map((g) => ({
       id: g.id,
@@ -58,7 +59,8 @@ const patchSchema = z.object({
   settings: z
     .object({
       coinSharePct: z.number().int().min(0).max(100),
-      coinValuePkr: z.number().int().min(1).max(1000),
+      /** Decimal rupees, e.g. 0.5; stored as paisa */
+      coinValuePkr: z.number().min(0.01).max(1000),
       coinMaxRedeemPct: z.number().int().min(0).max(100),
       referrerCoins: z.number().int().min(0).max(1_000_000),
       refereeCoins: z.number().int().min(0).max(1_000_000),
@@ -91,7 +93,12 @@ export async function PATCH(req: Request) {
 
   await prisma.$transaction(async (tx) => {
     if (settings && Object.keys(settings).length) {
-      await tx.siteSetting.upsert({ where: { id: "solo" }, update: settings, create: { id: "solo", ...settings } });
+      const { coinValuePkr, ...rest } = settings;
+      const data = {
+        ...rest,
+        ...(coinValuePkr !== undefined ? { coinValuePaisa: Math.round(coinValuePkr * 100) } : {}),
+      };
+      await tx.siteSetting.upsert({ where: { id: "solo" }, update: data, create: { id: "solo", ...data } });
     }
     for (const r of ranks ?? []) {
       await tx.rankLevel.upsert({ where: { level: r.level }, update: r, create: r });

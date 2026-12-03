@@ -102,7 +102,7 @@ export async function POST(req: Request) {
           });
         }
 
-        const pct = await commissionPctFor(product.sellerId, tx);
+        const pct = await commissionPctFor(product.sellerId, product.categoryId, tx);
         const lineTotal = product.pricePkr * qty;
         items.push({
           productId,

@@ -36,7 +36,7 @@ export async function GET() {
     nextRank: next ? { level: next.level, coinsRequired: next.coinsRequired } : null,
     settings: {
       coinSharePct: settings.coinSharePct,
-      coinValuePkr: settings.coinValuePkr,
+      coinValuePkr: settings.coinValuePaisa / 100,
       coinMaxRedeemPct: settings.coinMaxRedeemPct,
       referrerCoins: settings.referrerCoins,
       refereeCoins: settings.refereeCoins,

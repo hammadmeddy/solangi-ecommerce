@@ -78,13 +78,15 @@ model OtpChallenge {
 }
 
 model Category {
-  id         String    @id
-  name       String
-  photoLabel String
-  hrefKind   String    @default("category")
-  sortOrder  Int       @default(0)
-  imageUrl   String?
-  products   Product[]
+  id            String    @id
+  name          String
+  photoLabel    String
+  hrefKind      String    @default("category")
+  sortOrder     Int       @default(0)
+  imageUrl      String?
+  /// Solangi's commission % on seller products in this category (null = site default)
+  commissionPct Int?
+  products      Product[]
 }
 
 model Product {
@@ -223,8 +225,10 @@ model SiteSetting {
   minWithdrawalPkr     Int     @default(500)
   /// Share of Solangi's commission on a delivered order that goes to the buyer as coins
   coinSharePct         Int     @default(20)
-  /// PKR value of one SBI Coin when spent at checkout
+  /// Unused since coin value moved to paisa (kept so the column isn't dropped on deploy)
   coinValuePkr         Int     @default(1)
+  /// Value of one SBI Coin in paisa (50 = Rs 0.50). Also turns the commission share into coins.
+  coinValuePaisa       Int     @default(50)
   /// Most of an order total (after coupons) that coins may pay
   coinMaxRedeemPct     Int     @default(50)
   /// Coins for the referrer / the new customer when the new customer's first order is delivered
