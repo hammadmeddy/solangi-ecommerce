@@ -79,7 +79,11 @@ export async function GET(req: Request) {
     prisma.order.aggregate({ where: { ...{ createdAt: inRange }, status: { not: "cancelled" } }, _sum: { walletPaidPkr: true } }),
     prisma.coinTransaction.aggregate({ where: { kind: { in: ["earned", "referral"] }, createdAt: inRange }, _sum: { amount: true } }),
     prisma.order.aggregate({ where: { createdAt: inRange, status: { not: "cancelled" } }, _sum: { coinDiscountPkr: true } }),
-    prisma.rewardGrant.aggregate({ where: { createdAt: inRange }, _sum: { amountPkr: true }, _count: true }),
+    prisma.rewardGrant.aggregate({
+      where: { decidedAt: inRange, status: { in: ["approved", "completed"] } },
+      _sum: { amountPkr: true },
+      _count: true,
+    }),
   ]);
   const [orders, cancelled, delivered, commission, refunds, newCustomers, topLines, topBuyers] =
     await Promise.all([

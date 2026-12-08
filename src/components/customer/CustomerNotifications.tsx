@@ -72,7 +72,18 @@ export function CustomerNotifications() {
           coins: Number(d.coins ?? 0),
         });
       case "rank_up":
-        return t("notif.rank_up", { rank: String(d.name ?? ""), amount: format(Number(d.rewardPkr ?? 0)) });
+        return t("notif.rank_up", { rank: String(d.name ?? "") });
+      case "reward_update":
+        return t(`notif.reward_${status}`, {
+          rank: String(d.name ?? ""),
+          amount: format(Number(d.rewardPkr ?? 0)),
+          gift: String(d.gift ?? ""),
+        });
+      case "coin_withdrawal_update":
+        return t(`notif.cashout_${status}`, {
+          coins: Number(d.coins ?? 0).toLocaleString(),
+          amount: format(Number(d.valuePkr ?? 0)),
+        });
       case "wallet_credit":
         return t("notif.wallet_credit", { amount: format(Number(d.amountPkr ?? 0)) });
       case "withdrawal_update":

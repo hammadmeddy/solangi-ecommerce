@@ -10,13 +10,18 @@ async function snapshot() {
     prisma.rankLevel.findMany({ orderBy: { level: "asc" } }),
     prisma.rewardGrant.findMany({
       orderBy: { createdAt: "desc" },
-      take: 100,
+      take: 300,
       include: { user: { select: { name: true, phone: true } } },
     }),
     prisma.user.aggregate({ _sum: { coinBalance: true, coinsEarnedTotal: true } }),
-    prisma.rewardGrant.aggregate({ _sum: { amountPkr: true }, _count: true }),
+    prisma.rewardGrant.aggregate({
+      where: { status: { in: ["approved", "completed"] } },
+      _sum: { amountPkr: true },
+      _count: true,
+    }),
     prisma.user.groupBy({ by: ["rankLevel"], _count: { _all: true } }),
   ]);
+  const pendingRewards = grants.filter((g) => g.status === "pending").length;
   const { coinValuePaisa, ...rest } = settings;
   return {
     settings: { ...rest, coinValuePkr: coinValuePaisa / 100 },
@@ -26,14 +31,19 @@ async function snapshot() {
       level: g.level,
       rankName: g.rankName,
       amountPkr: g.amountPkr,
+      gift: g.gift,
+      status: g.status,
+      adminNote: g.adminNote,
       createdAt: g.createdAt.toISOString(),
-      customer: { name: g.user.name, phone: g.user.phone },
+      decidedAt: g.decidedAt?.toISOString() ?? null,
+      customer: { id: g.userId, name: g.user.name, phone: g.user.phone },
     })),
     totals: {
       coinsOutstanding: totals._sum.coinBalance ?? 0,
       coinsEverEarned: totals._sum.coinsEarnedTotal ?? 0,
       rewardsPaidPkr: grantTotals._sum.amountPkr ?? 0,
       rewardsPaid: grantTotals._count,
+      pendingRewards,
       membersByLevel: Object.fromEntries(members.map((m) => [m.rankLevel, m._count._all])),
     },
   };
@@ -51,6 +61,7 @@ const rankSchema = z.object({
   nameUr: z.string().trim().max(40).default(""),
   coinsRequired: z.number().int().min(1).max(100_000_000),
   rewardPkr: z.number().int().min(0).max(10_000_000),
+  giftReward: z.string().trim().max(120).default(""),
   perks: z.string().trim().max(240).default(""),
   active: z.boolean().default(true),
 });
@@ -64,6 +75,7 @@ const patchSchema = z.object({
       coinMaxRedeemPct: z.number().int().min(0).max(100),
       referrerCoins: z.number().int().min(0).max(1_000_000),
       refereeCoins: z.number().int().min(0).max(1_000_000),
+      minCoinWithdrawal: z.number().int().min(1).max(100_000_000),
     })
     .partial()
     .optional(),

@@ -22,6 +22,8 @@ type Stats = {
   openReturns: number;
   openTickets: number;
   pendingWithdrawals: number;
+  pendingRewards: number;
+  pendingCoinWithdrawals: number;
 };
 
 export function AdminDashboard() {
@@ -84,6 +86,12 @@ export function AdminDashboard() {
       title: t("queueWithdrawals"),
       count: stats?.pendingWithdrawals ?? 0,
       body: t("queueWithdrawalsBody"),
+    },
+    {
+      href: "/admin/rewards" as const,
+      title: t("queueRewards"),
+      count: (stats?.pendingRewards ?? 0) + (stats?.pendingCoinWithdrawals ?? 0),
+      body: t("queueRewardsBody"),
     },
   ];
 

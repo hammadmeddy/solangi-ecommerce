@@ -16,7 +16,9 @@ export type NotificationData =
   | { type: "wallet_credit"; amountPkr: number; kind: string; note?: string }
   | { type: "coins_earned"; order: string; coins: number }
   | { type: "referral_bonus"; coins: number; role: "referrer" | "referee" }
-  | { type: "rank_up"; level: number; name: string; rewardPkr: number }
+  | { type: "rank_up"; level: number; name: string; rewardPkr: number; gift?: string }
+  | { type: "reward_update"; level: number; name: string; status: string; rewardPkr: number; gift?: string; note?: string }
+  | { type: "coin_withdrawal_update"; withdrawal: string; status: string; coins: number; valuePkr: number; note?: string }
   | { type: "withdrawal_update"; withdrawal: string; status: string; amountPkr: number; note?: string }
   | { type: "ticket_reply"; ticket: string; subject: string }
   | { type: "review_update"; product: string; productId: string; status: string };
@@ -34,6 +36,8 @@ function linkFor(n: NotificationData) {
     case "coins_earned":
     case "referral_bonus":
     case "rank_up":
+    case "reward_update":
+    case "coin_withdrawal_update":
       return "/account/rewards";
     case "ticket_reply":
       return `/account/support?t=${n.ticket}`;
@@ -115,11 +119,48 @@ function emailFor(n: NotificationData): Message | null {
       return {
         subject: `You reached ${n.name} on Solangi`,
         heading: `Congratulations, you're now ${n.name}`,
-        lines: n.rewardPkr
-          ? [`Your reward of ${money(n.rewardPkr)} has been added to your Solangi wallet.`]
-          : ["Thank you for shopping with Solangi."],
+        lines:
+          n.rewardPkr || n.gift
+            ? [
+                `Your reward: ${[n.rewardPkr ? money(n.rewardPkr) : "", n.gift ?? ""].filter(Boolean).join(" + ")}.`,
+                "Our team will confirm it shortly; cash goes to your Solangi wallet.",
+              ]
+            : ["Thank you for shopping with Solangi."],
         cta: { label: "See your rewards", path: "/en/account/rewards" },
       };
+    case "reward_update": {
+      const what = [n.rewardPkr ? money(n.rewardPkr) : "", n.gift ?? ""].filter(Boolean).join(" + ");
+      const lines: Record<string, string> = {
+        approved: n.gift
+          ? `Your ${n.name} reward is approved${n.rewardPkr ? `: ${money(n.rewardPkr)} is in your wallet` : ""}. We'll send your gift (${n.gift}) soon.`
+          : `Your ${n.name} reward of ${money(n.rewardPkr)} has been added to your Solangi wallet.`,
+        completed: n.gift ? `Your ${n.name} gift (${n.gift}) has been delivered.` : `Your ${n.name} reward (${what}) is complete.`,
+        rejected: `We couldn't give the ${n.name} reward.`,
+      };
+      if (!lines[n.status]) return null;
+      return {
+        subject: `Your ${n.name} reward`,
+        heading: `Update on your ${n.name} reward`,
+        lines: [lines[n.status]],
+        note: n.note || null,
+        cta: { label: "See your rewards", path: "/en/account/rewards" },
+      };
+    }
+    case "coin_withdrawal_update": {
+      const lines: Record<string, string> = {
+        approved: `Your request to cash out ${n.coins.toLocaleString("en-PK")} SBI Coins (${money(n.valuePkr)}) is approved and will be sent soon.`,
+        completed: `We've sent ${money(n.valuePkr)} for ${n.coins.toLocaleString("en-PK")} SBI Coins to your account.`,
+        rejected: `We couldn't cash out ${n.coins.toLocaleString("en-PK")} SBI Coins. They are back in your balance.`,
+      };
+      if (!lines[n.status]) return null;
+      return {
+        subject: `SBI Coins cash-out ${n.withdrawal}`,
+        heading: "Update on your SBI Coins cash-out",
+        lines: [lines[n.status]],
+        note: n.note || null,
+        cta: { label: "Open My SBI Coins", path: "/en/account/rewards" },
+      };
+    }
     case "wallet_credit":
       return {
         subject: `${money(n.amountPkr)} added to your Solangi wallet`,
@@ -179,6 +220,6 @@ export async function notifyCoinEvents(events: import("@/lib/coins").CoinEvents)
     if (r.refereeCoins > 0) await notify(r.refereeId, { type: "referral_bonus", coins: r.refereeCoins, role: "referee" });
   }
   for (const up of events.rankUps) {
-    await notify(up.userId, { type: "rank_up", level: up.level, name: up.name, rewardPkr: up.rewardPkr });
+    await notify(up.userId, { type: "rank_up", level: up.level, name: up.name, rewardPkr: up.rewardPkr, gift: up.gift || undefined });
   }
 }

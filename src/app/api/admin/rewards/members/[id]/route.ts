@@ -23,7 +23,16 @@ export async function GET(_req: Request, ctx: Ctx) {
   return jsonOk({
     user,
     transactions: txns.map(toClientCoinTxn),
-    rewards: grants.map((g) => ({ level: g.level, rankName: g.rankName, amountPkr: g.amountPkr, createdAt: g.createdAt.toISOString() })),
+    rewards: grants.map((g) => ({
+      id: g.id,
+      level: g.level,
+      rankName: g.rankName,
+      amountPkr: g.amountPkr,
+      gift: g.gift,
+      status: g.status,
+      createdAt: g.createdAt.toISOString(),
+      decidedAt: g.decidedAt?.toISOString() ?? null,
+    })),
   });
 }
 
