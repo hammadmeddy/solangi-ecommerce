@@ -40,6 +40,8 @@ type AuthContextValue = {
     email: string;
   }) => Promise<void>;
   completeVerify: (otp: string) => Promise<{ ok: boolean; error?: string; role?: AuthRole }>;
+  /** Use a user returned by a password sign-in (admins). */
+  adoptUser: (user: AuthUser) => void;
   updateUser: (patch: Partial<AuthUser>) => void;
   signOut: () => Promise<void>;
   clearPending: () => void;
@@ -211,6 +213,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const adoptUser = useCallback(
+    (next: AuthUser) => {
+      persistLocal(next);
+      setBackend(true);
+    },
+    [persistLocal],
+  );
+
   const signOut = useCallback(async () => {
     try {
       await apiPost("/api/auth/logout", {});
@@ -232,6 +242,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       startLogin,
       startRegister,
       startAdminLogin,
+      adoptUser,
       completeVerify,
       updateUser,
       signOut,
@@ -245,6 +256,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       startLogin,
       startRegister,
       startAdminLogin,
+      adoptUser,
       completeVerify,
       updateUser,
       signOut,

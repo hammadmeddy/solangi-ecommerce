@@ -9,35 +9,39 @@ datasource db {
 }
 
 model User {
-  id                String   @id @default(cuid())
-  phone             String   @unique
+  id                String    @id @default(cuid())
+  phone             String    @unique
   name              String
   email             String?
   /// customer | seller | admin
-  role              String   @default("customer")
+  role              String    @default("customer")
   /// active | suspended | deleted
-  status            String   @default("active")
+  status            String    @default("active")
   city              String?
   /// en | ur — language for emails
-  locale            String   @default("en")
-  emailOrderUpdates Boolean  @default(true)
-  emailOffers       Boolean  @default(false)
+  locale            String    @default("en")
+  emailOrderUpdates Boolean   @default(true)
+  emailOffers       Boolean   @default(false)
   /// Bumped by "sign out everywhere"; sessions carrying an older value are refused.
-  sessionVersion    Int      @default(0)
+  sessionVersion    Int       @default(0)
+  /// Admins sign in with a password (scrypt hash); customers and sellers use email codes
+  passwordHash      String?
+  failedLogins      Int       @default(0)
+  lockedUntil       DateTime?
   /// Customer wallet balance in PKR; changed only together with a WalletTransaction row.
-  walletBalancePkr  Int      @default(0)
+  walletBalancePkr  Int       @default(0)
   /// SBI Coins the customer can spend now
-  coinBalance       Int      @default(0)
+  coinBalance       Int       @default(0)
   /// All coins ever earned (never goes down when coins are spent); decides the rank
-  coinsEarnedTotal  Int      @default(0)
+  coinsEarnedTotal  Int       @default(0)
   /// Highest IMDAD FIVE level reached (0 = none yet)
-  rankLevel         Int      @default(0)
-  referralCode      String?  @unique
+  rankLevel         Int       @default(0)
+  referralCode      String?   @unique
   referredById      String?
   /// Referral coins already paid for this customer's first delivered order
-  referralRewarded  Boolean  @default(false)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  referralRewarded  Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   otps            OtpChallenge[]
   orders          Order[]
@@ -71,6 +75,8 @@ model OtpChallenge {
   purpose   String   @default("login")
   expiresAt DateTime
   consumed  Boolean  @default(false)
+  /// Wrong codes entered; the code stops working after 5
+  attempts  Int      @default(0)
   createdAt DateTime @default(now())
   userId    String?
   user      User?    @relation(fields: [userId], references: [id])
