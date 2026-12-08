@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     const code = parsed.data.code;
 
     const challenge = await prisma.otpChallenge.findFirst({
-      where: { phone, consumed: false },
+      where: { phone, consumed: false, purpose: { in: ["login", "register"] } },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -34,11 +34,19 @@ export async function POST(req: Request) {
         role: true,
         purpose: true,
         expiresAt: true,
+        attempts: true,
       },
     });
 
-    if (!challenge || challenge.code !== code) {
-      return jsonError("Invalid or expired code", 401);
+    if (!challenge) return jsonError("Invalid or expired code", 401);
+    if (challenge.code !== code) {
+      // Five wrong tries and the code stops working, so it can't be guessed.
+      const attempts = challenge.attempts + 1;
+      await prisma.otpChallenge.update({
+        where: { id: challenge.id },
+        data: { attempts, ...(attempts >= 5 ? { consumed: true } : {}) },
+      });
+      return jsonError(attempts >= 5 ? "Too many wrong codes. Request a new one." : "Invalid or expired code", 401);
     }
     if (challenge.expiresAt.getTime() < Date.now()) {
       return jsonError("Code expired — request a new one", 401);
@@ -53,19 +61,18 @@ export async function POST(req: Request) {
     if (existingUser && existingUser.status !== "active") {
       return jsonError("This account is suspended. Contact Solangi support.", 403);
     }
+    if (existingUser && isAdminPhone(existingUser.phone, existingUser.role)) {
+      return jsonError("Admins sign in with their password on the admin sign-in page.", 403);
+    }
     const email = challenge.email?.trim().toLowerCase() || undefined;
 
-    // Only an admin sign-in may grant "admin", and request-otp already checked
-    // the phone. Everything else keeps the stored role or starts as customer.
-    const grantAdmin =
-      challenge.purpose === "admin" && isAdminPhone(phone, existingUser?.role);
 
     const user = existingUser
       ? await prisma.user.update({
           where: { id: existingUser.id },
           data: {
-            ...(email && existingUser.email !== email ? { email } : {}),
-            ...(grantAdmin && existingUser.role !== "admin" ? { role: "admin" } : {}),
+            // A saved email is never replaced from the sign-in form.
+            ...(email && !existingUser.email ? { email } : {}),
             ...(challenge.purpose === "register" && challenge.name
               ? { name: challenge.name }
               : {}),
@@ -75,7 +82,7 @@ export async function POST(req: Request) {
           data: {
             phone,
             name: challenge.name || "Solangi Member",
-            role: grantAdmin ? "admin" : "customer",
+            role: "customer",
             email,
             referredById: await referrerFor(parsed.data.referralCode),
           },

@@ -5,25 +5,22 @@ import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toaster";
+import { apiPost } from "@/lib/api-client";
+import type { AuthUser } from "@/lib/auth";
 import { AuthShell } from "./AuthShell";
 import { AuthButton, AuthField } from "./AuthField";
 
+/** Admins sign in with phone (or email) and password — no email code. */
 export function AdminLoginForm() {
   const t = useTranslations("Admin");
   const ta = useTranslations("Auth");
-  const { startAdminLogin, user, ready } = useAuth();
+  const { adoptUser, user, ready } = useAuth();
   const router = useRouter();
-  const [name, setName] = useState("Solangi Admin");
-  const [phone, setPhone] = useState("03000000000");
-  const [email, setEmail] = useState("yasirhammad21@gmail.com");
   const toast = useToast();
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  function fail(message: string) {
-    setError(message);
-    toast.error(message);
-  }
 
   useEffect(() => {
     if (ready && user?.role === "admin") router.replace("/admin");
@@ -31,60 +28,43 @@ export function AdminLoginForm() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const cleaned = phone.replace(/\s/g, "");
-    if (cleaned.length < 10) {
-      fail(ta("errorPhone"));
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      fail(ta("errorEmail"));
-      return;
-    }
     setError("");
     setBusy(true);
     try {
-      await startAdminLogin({
-        name,
-        phone: cleaned,
-        email: email.trim(),
+      const res = await apiPost<{ user: AuthUser }>("/api/auth/admin-login", {
+        login: login.trim(),
+        password,
       });
-      toast.success(ta("otpSent"), ta("otpSentDetail"));
-      router.push("/auth/verify");
+      adoptUser(res.user);
+      router.replace("/admin");
     } catch (err) {
-      // Show the server's reason (e.g. suspended, not an admin) when it sent one.
-      const message = err instanceof Error ? err.message : "";
-      fail(message && !message.includes(" failed (") ? message : ta("errorOtpSend"));
+      const message = err instanceof Error && !err.message.includes(" failed (") ? err.message : t("loginFailed");
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <AuthShell title={t("loginTitle")} subtitle={t("loginSide")}>
+    <AuthShell title={t("loginTitle")} subtitle={t("loginSidePassword")}>
       <form className="grid gap-4" onSubmit={onSubmit}>
         <AuthField
-          label={ta("fullName")}
-          name="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          label={t("loginIdLabel")}
+          name="username"
+          autoComplete="username"
+          value={login}
+          onChange={(e) => setLogin(e.target.value)}
+          hint={t("loginIdHint")}
           required
         />
         <AuthField
-          label={ta("phone")}
-          name="phone"
-          inputMode="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          hint={t("loginHint")}
-          required
-        />
-        <AuthField
-          label={ta("email")}
-          name="email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          hint={ta("emailOtpHint")}
+          label={t("passwordLabel")}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
           required
         />
         {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
@@ -92,7 +72,10 @@ export function AdminLoginForm() {
           {busy ? ta("loading") : t("loginCta")}
         </AuthButton>
       </form>
-      <p className="mt-4 text-sm text-[var(--muted)]">
+      <p className="mt-4 flex flex-wrap justify-between gap-2 text-sm text-[var(--muted)]">
+        <Link href="/auth/admin/reset" className="font-semibold text-[var(--teal)]">
+          {t("setOrResetPassword")}
+        </Link>
         <Link href="/auth/login" className="font-semibold text-[var(--teal)]">
           {ta("toLogin")}
         </Link>

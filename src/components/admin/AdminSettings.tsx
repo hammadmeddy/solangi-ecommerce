@@ -8,6 +8,7 @@ import { SolangiLogo } from "@/components/brand/SolangiLogo";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toaster";
 import { AdminCategoryCommission } from "./AdminCategoryCommission";
+import { AdminOwnPassword } from "./AdminAccessPanels";
 
 export function AdminSettings() {
   const t = useTranslations("Admin");
@@ -129,6 +130,8 @@ export function AdminSettings() {
           </button>
         </div>
       </form>
+
+      <AdminOwnPassword />
 
       <AdminCategoryCommission />
 

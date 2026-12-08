@@ -1,6 +1,9 @@
+import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { jsonOk } from "@/lib/api-map";
+import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
+import { deliver } from "@/lib/decision-mail";
+import { logActivity } from "@/lib/activity";
 
 export async function GET(req: Request) {
   const auth = await requireRoles(["admin"]);
@@ -47,5 +50,58 @@ export async function GET(req: Request) {
       orderCount: _count.orders,
       createdAt: createdAt.toISOString(),
     })),
+  });
+}
+
+const addAdminSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  phone: z.string().trim().regex(/^03\d{9}$/, "Enter an 11-digit mobile number (03xxxxxxxxx)"),
+  email: z.string().trim().email().max(120),
+});
+
+/**
+ * Adds an admin: creates the account, or promotes an existing one with that
+ * phone. The new admin sets their own password from the admin sign-in page
+ * ("Set or reset password"); a code goes to this email. Nobody else ever
+ * knows or chooses their password.
+ */
+export async function POST(req: Request) {
+  const auth = await requireRoles(["admin"]);
+  if (auth.error) return auth.error;
+  const parsed = addAdminSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Check the name, phone and email", 400);
+  const { name, email } = parsed.data;
+  const phone = parsed.data.phone.replace(/[\s-]/g, "");
+  const lower = email.toLowerCase();
+
+  const existing = await prisma.user.findUnique({ where: { phone } });
+  if (existing?.status === "deleted") return jsonError("That phone belongs to a deleted account", 409);
+  if (existing?.role === "admin") return jsonError("This phone is already an admin", 409);
+
+  const user = existing
+    ? await prisma.user.update({
+        where: { id: existing.id },
+        data: { role: "admin", status: "active", email: lower, name, sessionVersion: { increment: 1 } },
+      })
+    : await prisma.user.create({ data: { phone, name, email: lower, role: "admin" } });
+
+  const site = (process.env.SOLANGI_SITE_URL || "https://solangiecommerce.com").replace(/\/+$/, "");
+  const email_ = await deliver(
+    { name: user.name, email: user.email },
+    {
+      subject: "You are now a Solangi admin",
+      heading: "Your Solangi admin access",
+      lines: [
+        `${auth.session.name} added you as an admin of Solangi Ecommerce.`,
+        `To start, open the admin sign-in page, click "Set or reset password" and enter your phone ${user.phone}. A code will come to this email.`,
+      ],
+      cta: { label: "Set your password", path: "/en/auth/admin/reset" },
+    },
+  );
+  await logActivity(auth.session.sub, "settings", `added admin ${user.phone}`, req);
+  return jsonOk({
+    user: { id: user.id, name: user.name, phone: user.phone, email: user.email, role: user.role },
+    email: email_,
+    setupUrl: `${site}/en/auth/admin/reset`,
   });
 }

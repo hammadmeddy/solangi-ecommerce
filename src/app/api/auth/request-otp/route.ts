@@ -23,22 +23,23 @@ export async function POST(req: Request) {
     const purpose = parsed.data.purpose ?? "login";
     const existing = await prisma.user.findUnique({ where: { phone } });
 
-    // Roles are never taken from the request. Admin sign-in only works for a
-    // phone that is already an admin (or allow-listed); public sign-up always
-    // creates a customer. "seller" at register is only an intent to apply.
-    let role: AuthRole = "customer";
-    if (purpose === "admin") {
-      if (!isAdminPhone(phone, existing?.role)) {
-        return jsonError("This number is not registered as an admin", 403);
-      }
-      role = "admin";
+    // Admins sign in with a password, never with an email code.
+    if (purpose === "admin" || (existing && isAdminPhone(phone, existing.role))) {
+      return jsonError("Admins sign in with their password on the admin sign-in page.", 403);
     }
+    // Roles are never taken from the request: public sign-up always creates a
+    // customer, and "seller" at register is only an intent to apply.
+    const role: AuthRole = "customer";
     if (existing && existing.status !== "active") {
       return jsonError("This account is suspended. Contact Solangi support.", 403);
     }
+    // An existing account's code always goes to the email saved on it, never to
+    // one typed into the form (that would let anyone who knows the phone number
+    // take the account over). New accounts, or old ones without an email, use
+    // the email given.
     const email =
-      parsed.data.email?.trim().toLowerCase() ||
       existing?.email?.trim().toLowerCase() ||
+      parsed.data.email?.trim().toLowerCase() ||
       "";
 
     if (!email) {
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
     const name =
       parsed.data.name?.trim() ||
       existing?.name ||
-      (role === "admin" ? "Solangi Admin" : "Solangi Member");
+      "Solangi Member";
 
     const forceDemo = process.env.SOLANGI_FORCE_DEMO_OTP === "1";
     const code = forceDemo

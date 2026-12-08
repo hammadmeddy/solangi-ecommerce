@@ -18,6 +18,7 @@ import { apiGet, apiSend } from "@/lib/api-client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { useToast } from "@/components/ui/Toaster";
+import { AdminAddAdmin } from "./AdminAccessPanels";
 import type { PlacedOrder } from "@/lib/cart";
 
 type AdminUser = {
@@ -104,6 +105,7 @@ export function AdminUsers() {
   return (
     <AdminShell title={t("usersTitle")} subtitle={t("usersSub")}>
       {error ? <p className="mb-4 text-sm text-[var(--sale)]">{error}</p> : null}
+      <AdminAddAdmin onAdded={load} />
       <input
         type="search"
         value={q}
