@@ -69,7 +69,8 @@ export type SellerEarnings = {
   pendingPayoutPkr: number;
   availablePkr: number;
   openPkr: number;
-  commissionPct: number;
+  /** The seller's own rate, or null when the rate depends on the product category */
+  commissionPct: number | null;
   payouts: {
     id: string;
     amountPkr: number;

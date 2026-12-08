@@ -542,7 +542,11 @@
     "courierPlaceholder": "Courier (e.g. TCS, Leopards)",
     "trackingLabel": "Tracking number",
     "trackingPlaceholder": "Tracking number (optional)",
-    "confirmShipped": "Confirm shipped"
+    "confirmShipped": "Confirm shipped",
+    "earnCommissionByCategory": "Rate depends on the product category",
+    "ratesTitle": "Solangi's commission by category",
+    "ratesBody": "Solangi keeps this share of each sale in the category; you receive the rest after delivery.",
+    "ratesOwn": "Solangi has set a special rate of {pct}% for your store, so it applies in every category."
   },
   "Cart": {
     "loading": "Loading cart…",
@@ -661,7 +665,7 @@
     "logoNote": "Teal & gold Solangi mark — used in header, footer, auth, and browser tab.",
     "announceLabel": "Announcement bar text",
     "announcePh": "Leave blank to use the default marketing strip",
-    "save": "Save announcement",
+    "save": "Save",
     "saved": "Saved",
     "resetTitle": "Reset media",
     "resetBody": "Clears all uploaded hero, category, and product photos plus the custom announcement.",
@@ -995,7 +999,12 @@
     "date": "Date",
     "rCoinsAwarded": "Coins given",
     "rCoinDiscount": "Paid with coins",
-    "rRankRewards": "Rank rewards"
+    "rRankRewards": "Rank rewards",
+    "categoryCommissionTitle": "Commission by category",
+    "categoryCommissionBody": "Solangi's share of seller sales in each category. Leave blank to use the default ({pct}%). A rate set for a particular seller on the Sellers page overrides these. Changes apply to new orders only.",
+    "categoryProducts": "{n, plural, one {# product} other {# products}}",
+    "categoryCommissionFor": "Commission for {name}",
+    "saveAnnouncement": "Save announcement"
   },
   "ModeShop": {
     "home": "Home",

@@ -97,10 +97,14 @@ export function CheckoutView() {
 
   // Same order of discounts as the server: coupon, then coins, then wallet.
   const afterCoupon = subtotalPkr - (coupon?.discountPkr ?? 0);
-  const coinsUsable = coinInfo
-    ? Math.max(0, Math.min(coinInfo.balance, Math.floor(Math.floor((afterCoupon * coinInfo.maxPct) / 100) / coinInfo.value)))
+  // Coin value can be fractional (Rs 0.50), so work in paisa like the server.
+  const coinPaisa = Math.max(1, Math.round((coinInfo?.value ?? 1) * 100));
+  const maxCoins = coinInfo
+    ? Math.max(0, Math.min(coinInfo.balance, Math.floor((Math.floor((afterCoupon * coinInfo.maxPct) / 100) * 100) / coinPaisa)))
     : 0;
-  const coinDiscount = useCoins ? coinsUsable * (coinInfo?.value ?? 1) : 0;
+  const coinValueOff = Math.floor((maxCoins * coinPaisa) / 100);
+  const coinsUsable = coinValueOff > 0 ? Math.ceil((coinValueOff * 100) / coinPaisa) : 0;
+  const coinDiscount = useCoins ? coinValueOff : 0;
   const totalPkr = afterCoupon - coinDiscount;
   const walletPay = useWallet ? Math.min(walletBalance, totalPkr) : 0;
 
@@ -293,7 +297,7 @@ export function CheckoutView() {
                 className="mt-1 h-4 w-4 accent-[var(--teal)]"
               />
               <span>
-                {t("useCoins", { coins: coinsUsable.toLocaleString(), amount: format(coinsUsable * (coinInfo?.value ?? 1)) })}
+                {t("useCoins", { coins: coinsUsable.toLocaleString(), amount: format(coinValueOff) })}
               </span>
             </label>
           ) : null}

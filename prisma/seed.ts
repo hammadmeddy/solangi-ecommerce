@@ -245,21 +245,59 @@ async function main() {
     });
   }
 
-  // IMDAD FIVE levels. Placeholder names, targets and rewards until the client
-  // sends the real ones; created only if missing so admin edits are kept.
+  // IMDAD FIVE levels as confirmed by the client (Dec 2026). A level is
+  // created if missing, and an old placeholder level ("IMDAD Level N" with
+  // its original numbers) is replaced; anything an admin edited is kept.
   const ranks = [
-    { level: 1, coinsRequired: 100, rewardPkr: 100 },
-    { level: 2, coinsRequired: 500, rewardPkr: 300 },
-    { level: 3, coinsRequired: 1500, rewardPkr: 1000 },
-    { level: 4, coinsRequired: 5000, rewardPkr: 3000 },
-    { level: 5, coinsRequired: 15000, rewardPkr: 10000 },
+    { level: 1, name: "INNOVA", coinsRequired: 10000, rewardPkr: 5000 },
+    { level: 2, name: "MAGNORA", coinsRequired: 30000, rewardPkr: 15000 },
+    { level: 3, name: "DOMINEX", coinsRequired: 60000, rewardPkr: 30000 },
+    { level: 4, name: "AURELIX", coinsRequired: 90000, rewardPkr: 45000 },
+    { level: 5, name: "DIAMORA", coinsRequired: 135000, rewardPkr: 67500 },
   ];
+  const placeholders: Record<number, { coinsRequired: number; rewardPkr: number }> = {
+    1: { coinsRequired: 100, rewardPkr: 100 },
+    2: { coinsRequired: 500, rewardPkr: 300 },
+    3: { coinsRequired: 1500, rewardPkr: 1000 },
+    4: { coinsRequired: 5000, rewardPkr: 3000 },
+    5: { coinsRequired: 15000, rewardPkr: 10000 },
+  };
   for (const r of ranks) {
-    await prisma.rankLevel.upsert({
-      where: { level: r.level },
-      update: {},
-      create: { ...r, name: `IMDAD Level ${r.level}`, nameUr: `امداد لیول ${r.level}` },
-    });
+    const existing = await prisma.rankLevel.findUnique({ where: { level: r.level } });
+    const old = placeholders[r.level];
+    if (!existing) {
+      await prisma.rankLevel.create({ data: { ...r, nameUr: "" } });
+    } else if (
+      existing.name === `IMDAD Level ${r.level}` &&
+      existing.coinsRequired === old.coinsRequired &&
+      existing.rewardPkr === old.rewardPkr
+    ) {
+      await prisma.rankLevel.update({ where: { level: r.level }, data: { ...r, nameUr: "" } });
+    }
+  }
+
+  // Solangi's commission per category (client list, Dec 2026), mapped to the
+  // site's categories. Set only where no rate is stored yet. Agriculture,
+  // Industrial, Construction and Services wait for the client and use the
+  // site default meanwhile.
+  const categoryCommission: Record<string, number> = {
+    computers: 12, // Computers & Laptops
+    fashion: 30, // Fashion & Clothing
+    shoes: 25, // Shoes & Footwear / Bags & Luggage
+    home: 25, // Home & Kitchen
+    grocery: 10, // Grocery & Food
+    beauty: 30, // Beauty & Cosmetics
+    health: 25, // Health & Personal Care / Sports & Fitness
+    baby: 25, // Baby & Kids Products
+    sports: 25, // Sports & Fitness
+    auto: 20, // Automotive & Car Accessories
+    books: 20, // Books & Stationery
+    furniture: 25, // Furniture & Home Decor
+    toys: 25, // Toys & Games
+    jewellery: 30, // Watches & Jewelry
+  };
+  for (const [id, pct] of Object.entries(categoryCommission)) {
+    await prisma.category.updateMany({ where: { id, commissionPct: null }, data: { commissionPct: pct } });
   }
 
   console.log(
