@@ -173,7 +173,7 @@ export function AdminRewards() {
       {error ? <p className="mb-4 text-sm text-[var(--sale)]">{error}</p> : null}
       {snap ? (
         <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatCard label={t("coinsOutstanding")} value={`🪙 ${snap.totals.coinsOutstanding.toLocaleString()}`} hint={format(snap.totals.coinsOutstanding * snap.settings.coinValuePkr)} />
+          <StatCard label={t("coinsOutstanding")} value={`🪙 ${snap.totals.coinsOutstanding.toLocaleString()}`} hint={format(Math.floor((snap.totals.coinsOutstanding * Math.round(snap.settings.coinValuePkr * 100)) / 100))} />
           <StatCard label={t("coinsEverEarned")} value={snap.totals.coinsEverEarned.toLocaleString()} />
           <StatCard label={t("rankRewardsPaid")} value={format(snap.totals.rewardsPaidPkr)} hint={t("rankRewardsCount", { n: snap.totals.rewardsPaid })} />
           <StatCard
