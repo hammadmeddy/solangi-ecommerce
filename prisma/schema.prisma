@@ -39,25 +39,26 @@ model User {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  otps           OtpChallenge[]
-  orders         Order[]
-  listings       Product[]           @relation("SellerProducts")
-  store          SellerStore?
-  cartItems      CartItem[]
-  reviews        Review[]
-  addresses      Address[]
-  wishlist       WishlistItem[]
-  sales          OrderItem[]         @relation("SellerSales")
-  payouts        Payout[]
-  notifications  Notification[]
-  returnRequests ReturnRequest[]
-  tickets        SupportTicket[]
-  ticketMessages TicketMessage[]
-  activity       ActivityLog[]
-  walletTxns     WalletTransaction[] @relation("WalletOwner")
-  withdrawals    WithdrawalRequest[]
-  coinTxns       CoinTransaction[]
-  rewardGrants   RewardGrant[]
+  otps            OtpChallenge[]
+  orders          Order[]
+  listings        Product[]           @relation("SellerProducts")
+  store           SellerStore?
+  cartItems       CartItem[]
+  reviews         Review[]
+  addresses       Address[]
+  wishlist        WishlistItem[]
+  sales           OrderItem[]         @relation("SellerSales")
+  payouts         Payout[]
+  notifications   Notification[]
+  returnRequests  ReturnRequest[]
+  tickets         SupportTicket[]
+  ticketMessages  TicketMessage[]
+  activity        ActivityLog[]
+  walletTxns      WalletTransaction[] @relation("WalletOwner")
+  withdrawals     WithdrawalRequest[]
+  coinTxns        CoinTransaction[]
+  rewardGrants    RewardGrant[]
+  coinWithdrawals CoinWithdrawal[]
 }
 
 model OtpChallenge {
@@ -234,6 +235,8 @@ model SiteSetting {
   /// Coins for the referrer / the new customer when the new customer's first order is delivered
   referrerCoins        Int     @default(100)
   refereeCoins         Int     @default(50)
+  /// Fewest SBI Coins a customer can cash out
+  minCoinWithdrawal    Int     @default(1000)
 }
 
 model Address {
@@ -478,22 +481,58 @@ model RankLevel {
   nameUr        String  @default("")
   /// Lifetime coins needed to reach this level
   coinsRequired Int
-  /// Paid into the wallet once, when the level is reached
+  /// Cash reward, paid into the wallet once the admin approves it
   rewardPkr     Int     @default(0)
+  /// Gift given with the rank (e.g. a smart watch); empty = cash only
+  giftReward    String  @default("")
   perks         String  @default("")
   active        Boolean @default(true)
 }
 
 /// A reward paid when a customer reached a rank.
 model RewardGrant {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   level     Int
   rankName  String
   amountPkr Int
-  createdAt DateTime @default(now())
+  gift      String    @default("")
+  /// pending (waiting for admin) | approved (cash paid, gift to send) | completed | rejected.
+  /// Default "completed" only so rewards paid before approval existed read correctly; new rows start "pending".
+  status    String    @default("completed")
+  adminNote String    @default("")
+  decidedAt DateTime?
+  createdAt DateTime  @default(now())
 
   @@unique([userId, level])
+  @@index([status])
   @@index([createdAt])
+}
+
+/// A customer cashing out SBI Coins. Coins are held when requested and
+/// returned if rejected.
+model CoinWithdrawal {
+  id            String    @id @default(cuid())
+  publicId      String    @unique
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  coins         Int
+  /// PKR value of the coins at the rate when requested
+  valuePkr      Int
+  /// jazzcash | easypaisa | bank
+  method        String
+  accountTitle  String
+  accountNumber String
+  bankName      String    @default("")
+  /// pending | approved | completed | rejected
+  status        String    @default("pending")
+  adminNote     String    @default("")
+  paidRef       String    @default("")
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([userId])
 }

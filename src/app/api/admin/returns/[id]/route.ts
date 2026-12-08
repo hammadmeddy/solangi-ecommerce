@@ -3,9 +3,9 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
 import { toClientReturn } from "@/lib/returns";
-import { notify } from "@/lib/notify";
+import { notify, notifyCoinEvents } from "@/lib/notify";
 import { postWallet } from "@/lib/wallet";
-import { postCoins, reverseOrderCoins } from "@/lib/coins";
+import { awardOrderCoins, postCoins, reverseOrderCoins } from "@/lib/coins";
 
 const bodySchema = z.object({
   action: z.enum(["approve", "reject", "refunded"]),
@@ -63,6 +63,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       },
     });
     if (moved.count !== 1) throw new Error("changed");
+    // A returned order stops counting toward coins and rank as soon as the return is approved.
+    if (action === "approve") await reverseOrderCoins(tx, existing.orderId);
     if (action === "refunded") {
       // The buyer doesn't keep coins for a refunded order, and gets back coins they spent on it.
       await reverseOrderCoins(tx, existing.orderId);
@@ -104,6 +106,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     throw err;
   });
   if (!updated) return jsonError("This return was just updated by someone else. Refresh and try again.", 409);
+
+  // Rejected after approval: the order counts again, so its coins come back.
+  if (action === "reject" && existing.status === "approved") {
+    await notifyCoinEvents(await awardOrderCoins(existing.orderId));
+  }
 
   await notify(existing.userId, {
     type: "return_update",

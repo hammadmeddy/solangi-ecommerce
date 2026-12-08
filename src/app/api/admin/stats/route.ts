@@ -17,6 +17,8 @@ export async function GET() {
     openReturns,
     openTickets,
     pendingWithdrawals,
+    pendingRewards,
+    pendingCoinWithdrawals,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { status: "suspended" } }),
@@ -31,6 +33,8 @@ export async function GET() {
     prisma.returnRequest.count({ where: { status: { in: ["requested", "approved"] } } }),
     prisma.supportTicket.count({ where: { status: "open" } }),
     prisma.withdrawalRequest.count({ where: { status: "requested" } }),
+    prisma.rewardGrant.count({ where: { status: { in: ["pending", "approved"] } } }),
+    prisma.coinWithdrawal.count({ where: { status: { in: ["pending", "approved"] } } }),
   ]);
 
   const count = <T extends { _count: { _all: number } }>(rows: T[], key: keyof T) =>
@@ -56,6 +60,8 @@ export async function GET() {
       openReturns,
       openTickets,
       pendingWithdrawals,
+      pendingRewards,
+      pendingCoinWithdrawals,
     },
   });
 }

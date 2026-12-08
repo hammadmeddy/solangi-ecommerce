@@ -8,17 +8,41 @@ import { apiGet, apiSend } from "@/lib/api-client";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { useToast } from "@/components/ui/Toaster";
 import type { ClientCoinTxn } from "@/lib/coins";
+import { CoinCashOuts, CoinTransactions, RewardDistribution, type Grant } from "./AdminRewardPanels";
 
-type Settings = { coinSharePct: number; coinValuePkr: number; coinMaxRedeemPct: number; referrerCoins: number; refereeCoins: number };
-type Rank = { level: number; name: string; nameUr: string; coinsRequired: number; rewardPkr: number; perks: string; active: boolean };
+type Settings = {
+  coinSharePct: number;
+  coinValuePkr: number;
+  coinMaxRedeemPct: number;
+  referrerCoins: number;
+  refereeCoins: number;
+  minCoinWithdrawal: number;
+};
+type Rank = {
+  level: number;
+  name: string;
+  nameUr: string;
+  coinsRequired: number;
+  rewardPkr: number;
+  giftReward: string;
+  perks: string;
+  active: boolean;
+};
 type Snapshot = {
   settings: Settings;
   ranks: Rank[];
-  grants: { id: string; level: number; rankName: string; amountPkr: number; createdAt: string; customer: { name: string; phone: string } }[];
-  totals: { coinsOutstanding: number; coinsEverEarned: number; rewardsPaidPkr: number; rewardsPaid: number; membersByLevel: Record<string, number> };
+  grants: Grant[];
+  totals: {
+    coinsOutstanding: number;
+    coinsEverEarned: number;
+    rewardsPaidPkr: number;
+    rewardsPaid: number;
+    pendingRewards: number;
+    membersByLevel: Record<string, number>;
+  };
 };
 type Member = { id: string; name: string; phone: string; email: string | null; coinBalance: number; coinsEarnedTotal: number; rankLevel: number; referralCode: string | null };
-type Tab = "rules" | "members" | "history";
+type Tab = "rules" | "members" | "distribution" | "cashouts" | "transactions";
 
 export function AdminRewards() {
   const t = useTranslations("Admin");
@@ -33,6 +57,9 @@ export function AdminRewards() {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Member | null>(null);
   const [history, setHistory] = useState<ClientCoinTxn[]>([]);
+  const [memberRewards, setMemberRewards] = useState<
+    { id: string; rankName: string; amountPkr: number; gift: string; status: string; createdAt: string }[]
+  >([]);
   const [adjust, setAdjust] = useState({ direction: "credit" as "credit" | "debit", amount: "", note: "" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -87,9 +114,14 @@ export function AdminRewards() {
     setSelected(m);
     setAdjust({ direction: "credit", amount: "", note: "" });
     try {
-      const d = await apiGet<{ user: Member; transactions: ClientCoinTxn[] }>(`/api/admin/rewards/members/${m.id}`);
+      const d = await apiGet<{
+        user: Member;
+        transactions: ClientCoinTxn[];
+        rewards: { id: string; rankName: string; amountPkr: number; gift: string; status: string; createdAt: string }[];
+      }>(`/api/admin/rewards/members/${m.id}`);
       setSelected({ ...m, ...d.user });
       setHistory(d.transactions);
+      setMemberRewards(d.rewards);
     } catch {
       setHistory([]);
     }
@@ -141,7 +173,7 @@ export function AdminRewards() {
       {error ? <p className="mb-4 text-sm text-[var(--sale)]">{error}</p> : null}
       {snap ? (
         <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatCard label={t("coinsOutstanding")} value={`🪙 ${snap.totals.coinsOutstanding.toLocaleString()}`} hint={format(snap.totals.coinsOutstanding * snap.settings.coinValuePkr)} />
+          <StatCard label={t("coinsOutstanding")} value={`🪙 ${snap.totals.coinsOutstanding.toLocaleString()}`} hint={format(Math.floor((snap.totals.coinsOutstanding * Math.round(snap.settings.coinValuePkr * 100)) / 100))} />
           <StatCard label={t("coinsEverEarned")} value={snap.totals.coinsEverEarned.toLocaleString()} />
           <StatCard label={t("rankRewardsPaid")} value={format(snap.totals.rewardsPaidPkr)} hint={t("rankRewardsCount", { n: snap.totals.rewardsPaid })} />
           <StatCard
@@ -156,8 +188,10 @@ export function AdminRewards() {
         onChange={setTab}
         options={[
           { value: "rules", label: t("tabRules") },
+          { value: "distribution", label: t("tabRewardHistory"), count: snap?.totals.pendingRewards },
+          { value: "cashouts", label: t("tabCashouts") },
           { value: "members", label: t("tabMembers") },
-          { value: "history", label: t("tabRewardHistory") },
+          { value: "transactions", label: t("tabTransactions") },
         ]}
       />
 
@@ -171,6 +205,7 @@ export function AdminRewards() {
               {settingField("coinMaxRedeemPct", t("coinMaxRedeemPct"), "%", t("coinMaxRedeemPctHint"))}
               {settingField("referrerCoins", t("referrerCoins"), "🪙", t("referrerCoinsHint"))}
               {settingField("refereeCoins", t("refereeCoins"), "🪙", t("refereeCoinsHint"))}
+              {settingField("minCoinWithdrawal", t("minCoinWithdrawal"), "🪙", t("minCoinWithdrawalHint"))}
             </div>
           </section>
 
@@ -178,7 +213,7 @@ export function AdminRewards() {
             <h2 className="font-display text-lg font-semibold">{t("ranksTitle")}</h2>
             <p className="text-xs text-[var(--muted)]">{t("ranksBody")}</p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-[820px] text-sm">
                 <thead className="text-left text-xs text-[var(--muted)]">
                   <tr>
                     <th className="py-1 pr-2 font-medium">#</th>
@@ -186,6 +221,7 @@ export function AdminRewards() {
                     <th className="py-1 pr-2 font-medium">{t("rankNameUr")}</th>
                     <th className="py-1 pr-2 font-medium">{t("rankCoins")}</th>
                     <th className="py-1 pr-2 font-medium">{t("rankReward")}</th>
+                    <th className="py-1 pr-2 font-medium">{t("rankGift")}</th>
                     <th className="py-1 pr-2 font-medium">{t("rankMembers")}</th>
                   </tr>
                 </thead>
@@ -204,6 +240,9 @@ export function AdminRewards() {
                       </td>
                       <td className="py-2 pr-2">
                         <input type="number" min={0} required value={r.rewardPkr} onChange={(e) => setRank(r.level, { rewardPkr: Number(e.target.value) })} className={`${inputClass} w-28 !py-1.5`} aria-label={t("rankReward")} />
+                      </td>
+                      <td className="py-2 pr-2">
+                        <input value={r.giftReward} onChange={(e) => setRank(r.level, { giftReward: e.target.value })} placeholder={t("rankGiftHint")} className={`${inputClass} w-36 !py-1.5`} aria-label={t("rankGift")} />
                       </td>
                       <td className="py-2 pr-2 text-[var(--muted)]">{snap?.totals.membersByLevel[String(r.level)] ?? 0}</td>
                     </tr>
@@ -250,6 +289,27 @@ export function AdminRewards() {
                 {t("save")}
               </button>
             </form>
+            <section>
+              <h3 className="mb-1 text-sm font-semibold">{t("rankHistory")}</h3>
+              {memberRewards.length === 0 ? (
+                <p className="text-xs text-[var(--muted)]">{t("rankHistoryEmpty")}</p>
+              ) : (
+                <ul className="grid gap-1 text-sm">
+                  {memberRewards.map((g) => (
+                    <li key={g.id} className="flex flex-wrap justify-between gap-2 border-b border-[var(--line)] py-1">
+                      <span>
+                        {g.rankName} · {g.createdAt.slice(0, 10)}
+                      </span>
+                      <span className="text-xs">
+                        {g.amountPkr ? format(g.amountPkr) : ""}
+                        {g.gift ? ` 🎁 ${g.gift}` : ""} · {tr(`rStatus.${g.status}`)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <h3 className="text-sm font-semibold">{t("coinHistory")}</h3>
             {history.length === 0 ? (
               <EmptyState>{tr("historyEmpty")}</EmptyState>
             ) : (
@@ -315,32 +375,12 @@ export function AdminRewards() {
             )}
           </>
         )
-      ) : !snap || snap.grants.length === 0 ? (
-        <EmptyState>{t("rewardHistoryEmpty")}</EmptyState>
+      ) : tab === "distribution" ? (
+        <RewardDistribution grants={snap?.grants ?? []} onChanged={load} />
+      ) : tab === "cashouts" ? (
+        <CoinCashOuts onChanged={load} />
       ) : (
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-[var(--muted)]">
-            <tr>
-              <th className="py-1 font-medium">{t("rCustomer")}</th>
-              <th className="py-1 font-medium">{t("rankName")}</th>
-              <th className="py-1 text-right font-medium">{t("rankReward")}</th>
-              <th className="py-1 text-right font-medium">{t("date")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {snap.grants.map((g) => (
-              <tr key={g.id} className="border-t border-[var(--line)]">
-                <td className="py-1.5">
-                  {g.customer.name}
-                  <span className="block text-xs text-[var(--muted)]">{g.customer.phone}</span>
-                </td>
-                <td className="py-1.5">{g.rankName}</td>
-                <td className="py-1.5 text-right">{format(g.amountPkr)}</td>
-                <td className="py-1.5 text-right text-xs">{g.createdAt.slice(0, 10)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <CoinTransactions />
       )}
     </AdminShell>
   );

@@ -1,6 +1,5 @@
 import type { CoinTransaction, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { postWallet } from "@/lib/wallet";
 
 /**
  * SBI Coins. A buyer earns coins worth a share (default 20%) of the
@@ -20,7 +19,9 @@ export type CoinKind =
   | "redeem_refund"
   | "referral"
   | "admin_credit"
-  | "admin_debit";
+  | "admin_debit"
+  | "withdrawal"
+  | "withdrawal_reversal";
 
 /** Kinds that count toward (or are taken off) lifetime coins, and so the rank. */
 const LIFETIME: Partial<Record<CoinKind, 1 | -1>> = {
@@ -86,6 +87,7 @@ export async function coinSettings(tx: Prisma.TransactionClient = prisma) {
       coinMaxRedeemPct: true,
       referrerCoins: true,
       refereeCoins: true,
+      minCoinWithdrawal: true,
     },
   });
   return {
@@ -94,6 +96,7 @@ export async function coinSettings(tx: Prisma.TransactionClient = prisma) {
     coinMaxRedeemPct: s?.coinMaxRedeemPct ?? 50,
     referrerCoins: s?.referrerCoins ?? 100,
     refereeCoins: s?.refereeCoins ?? 50,
+    minCoinWithdrawal: s?.minCoinWithdrawal ?? 1000,
   };
 }
 
@@ -118,9 +121,20 @@ export function redeemable(balance: number, totalPkr: number, s: { coinValuePais
   return { coins: discountPkr > 0 ? coins : 0, discountPkr };
 }
 
-export type RankUp = { userId: string; level: number; name: string; rewardPkr: number };
+/** Whole-rupee value of a number of coins, and how many coins that uses. */
+export function coinsToPkr(coins: number, coinValuePaisa: number) {
+  const paisa = Math.max(1, coinValuePaisa);
+  const valuePkr = Math.floor((Math.max(0, coins) * paisa) / 100);
+  return { valuePkr, coins: valuePkr > 0 ? Math.ceil((valuePkr * 100) / paisa) : 0 };
+}
 
-/** Pays every rank the user has newly reached. Each level pays once (unique per user+level). */
+export type RankUp = { userId: string; level: number; name: string; rewardPkr: number; gift: string };
+
+/**
+ * Upgrades the rank automatically for every level newly reached, and records
+ * its reward (cash and/or gift) as pending for the admin to approve.
+ * Each level is granted once per customer.
+ */
 export async function checkRankUp(tx: Prisma.TransactionClient, userId: string): Promise<RankUp[]> {
   const user = await tx.user.findUnique({
     where: { id: userId },
@@ -135,18 +149,18 @@ export async function checkRankUp(tx: Prisma.TransactionClient, userId: string):
   for (const r of reached) {
     const already = await tx.rewardGrant.findUnique({ where: { userId_level: { userId, level: r.level } } });
     if (already) continue;
+    const hasReward = r.rewardPkr > 0 || r.giftReward.trim() !== "";
     await tx.rewardGrant.create({
-      data: { userId, level: r.level, rankName: r.name, amountPkr: r.rewardPkr },
-    });
-    if (r.rewardPkr > 0) {
-      await postWallet(tx, {
+      data: {
         userId,
+        level: r.level,
+        rankName: r.name,
         amountPkr: r.rewardPkr,
-        kind: "rank_reward",
-        note: `${r.name} reward`,
-      });
-    }
-    ups.push({ userId, level: r.level, name: r.name, rewardPkr: r.rewardPkr });
+        gift: r.giftReward,
+        status: hasReward ? "pending" : "completed",
+      },
+    });
+    ups.push({ userId, level: r.level, name: r.name, rewardPkr: r.rewardPkr, gift: r.giftReward });
   }
   if (reached.length) {
     await tx.user.update({
@@ -176,6 +190,11 @@ export async function awardOrderCoins(orderId: string): Promise<CoinEvents> {
       include: { items: true },
     });
     if (!order || order.status !== "delivered" || !order.userId || order.coinsAwarded > 0) return events;
+    // Returned or refunded orders don't count toward coins or rank.
+    const returned = await tx.returnRequest.count({
+      where: { orderId: order.id, status: { in: ["approved", "refunded"] } },
+    });
+    if (returned) return events;
     const buyer = await tx.user.findUnique({
       where: { id: order.userId },
       select: { id: true, status: true, referredById: true, referralRewarded: true },
