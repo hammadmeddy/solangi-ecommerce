@@ -36,12 +36,12 @@ export function SolangiLogo({
         <span className="flex min-w-0 flex-col leading-tight">
           {/* The brand name is always Latin, so keep it left-to-right; in Urdu pages the gap
               between the two words otherwise lands on the wrong side. */}
-          <span dir="ltr" className={`self-start font-display text-[1.15rem] md:text-[1.35rem] font-bold tracking-tight ${titleColor}`}>
+          <span dir="ltr" className={`max-w-full self-start truncate font-display text-[1rem] min-[340px]:text-[1.15rem] md:text-[1.35rem] font-bold tracking-tight ${titleColor}`}>
             Solangi
             <span className={`ms-1.5 text-[0.72em] font-semibold ${gold}`}>Ecommerce</span>
           </span>
           {showTagline ? (
-            <span className={`mt-0.5 block truncate whitespace-nowrap text-[0.5rem] uppercase tracking-[0.08em] sm:text-[0.625rem] sm:tracking-[0.14em] ${muted}`}>
+            <span className={`mt-0.5 block truncate whitespace-nowrap text-[0.5rem] uppercase tracking-[0.02em] min-[340px]:tracking-[0.08em] sm:text-[0.625rem] sm:tracking-[0.14em] ${muted}`}>
               Your trust is our wealth
             </span>
           ) : null}

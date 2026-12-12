@@ -6,7 +6,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 
 /** Bell with the unread count; checks again on each page change and every minute. */
-export function NotificationBell() {
+export function NotificationBell({ className = "inline-flex" }: { className?: string }) {
   const t = useTranslations("Header");
   const { user } = useAuth();
   const pathname = usePathname();
@@ -39,7 +39,7 @@ export function NotificationBell() {
   return (
     <Link
       href="/account/notifications"
-      className="relative inline-flex items-center rounded-full px-2.5 py-1.5 hover:bg-white/70"
+      className={`relative ${className} items-center rounded-full px-2.5 py-1.5 hover:bg-white/70`}
       aria-label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">

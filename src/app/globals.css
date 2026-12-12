@@ -620,3 +620,9 @@ body {
     display: none;
   }
 }
+
+/* Browsers give <fieldset> a min-width of its content, which lets one wide row
+   stretch a whole page on phones (checkout did this). Let it shrink like a div. */
+fieldset {
+  min-width: 0;
+}

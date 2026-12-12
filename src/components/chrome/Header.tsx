@@ -46,9 +46,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[rgba(247,244,238,0.88)] backdrop-blur-[14px]">
-      <div className="wrap grid grid-cols-[auto_1fr_auto] items-center gap-3 md:gap-5 py-2.5 min-h-[72px]">
+      <div className="wrap grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-3 md:gap-5 py-2.5 min-h-[72px]">
         <Link href="/" className="min-w-0" aria-label="Solangi Ecommerce home">
-          <SolangiLogo size={44} markClassName="h-[52px] w-[52px] md:h-11 md:w-11" />
+          <SolangiLogo
+            size={44}
+            markClassName="h-11 w-11 min-[360px]:h-[52px] min-[360px]:w-[52px] md:h-11 md:w-11"
+            className="max-w-full"
+          />
         </Link>
 
         <form
@@ -75,7 +79,7 @@ export function Header() {
           </button>
         </form>
 
-        <div className="flex items-center justify-self-end gap-0.5 sm:gap-1">
+        <div className="flex shrink-0 items-center justify-self-end gap-0.5 sm:gap-1">
           <div className="hidden md:flex items-center">
             <LocaleSwitcher />
             <CurrencySwitcher />
@@ -90,7 +94,7 @@ export function Header() {
               {user?.role === "admin" ? t("admin") : t("account")}
             </span>
           </Link>
-          <NotificationBell />
+          <NotificationBell className="hidden sm:inline-flex" />
           <Link
             href="/account/wishlist"
             className="relative hidden sm:inline-flex items-center rounded-full px-2.5 py-1.5 hover:bg-white/70"
