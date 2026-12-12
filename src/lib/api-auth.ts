@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { normalizePhone } from "@/lib/phone";
 import { jsonError } from "@/lib/api-map";
 import type { AuthRole } from "@/lib/auth";
 import { getSession, type SessionPayload } from "@/lib/session";
@@ -7,7 +8,7 @@ import { getSession, type SessionPayload } from "@/lib/session";
 function allowListedAdminPhones(): string[] {
   return (process.env.SOLANGI_ADMIN_PHONES || "")
     .split(",")
-    .map((p) => p.replace(/\s/g, ""))
+    .map((p) => normalizePhone(p))
     .filter(Boolean);
 }
 
