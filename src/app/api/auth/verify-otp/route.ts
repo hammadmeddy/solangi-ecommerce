@@ -5,6 +5,7 @@ import { setSessionCookie, signSession } from "@/lib/session";
 import type { AuthRole } from "@/lib/auth";
 import { isAdminPhone } from "@/lib/api-auth";
 import { logActivity } from "@/lib/activity";
+import { normalizePhone } from "@/lib/phone";
 
 const bodySchema = z.object({
   phone: z.string().min(10).max(20),
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success) return jsonError("Enter a valid 6-digit code", 400);
 
-    const phone = parsed.data.phone.replace(/\s/g, "");
+    const phone = normalizePhone(parsed.data.phone);
     const code = parsed.data.code;
 
     const challenge = await prisma.otpChallenge.findFirst({

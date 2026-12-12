@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/api-map";
 import type { AuthRole } from "@/lib/auth";
 import { sendOtpEmail, smtpConfigured } from "@/lib/mail";
 import { isAdminPhone } from "@/lib/api-auth";
+import { normalizePhone } from "@/lib/phone";
 
 const bodySchema = z.object({
   phone: z.string().min(10).max(20),
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success) return jsonError("Invalid phone or payload", 400);
 
-    const phone = parsed.data.phone.replace(/\s/g, "");
+    const phone = normalizePhone(parsed.data.phone);
     const purpose = parsed.data.purpose ?? "login";
     const existing = await prisma.user.findUnique({ where: { phone } });
 

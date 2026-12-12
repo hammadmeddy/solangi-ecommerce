@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
 import { deliver } from "@/lib/decision-mail";
 import { logActivity } from "@/lib/activity";
+import { normalizePhone } from "@/lib/phone";
 
 export async function GET(req: Request) {
   const auth = await requireRoles(["admin"]);
@@ -55,7 +56,11 @@ export async function GET(req: Request) {
 
 const addAdminSchema = z.object({
   name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().regex(/^03\d{9}$/, "Enter an 11-digit mobile number (03xxxxxxxxx)"),
+  phone: z
+    .string()
+    .trim()
+    .transform(normalizePhone)
+    .refine((p) => /^03\d{9}$/.test(p), "Enter a mobile number like 03xxxxxxxxx or +92 3xx xxxxxxx"),
   email: z.string().trim().email().max(120),
 });
 
@@ -71,7 +76,7 @@ export async function POST(req: Request) {
   const parsed = addAdminSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Check the name, phone and email", 400);
   const { name, email } = parsed.data;
-  const phone = parsed.data.phone.replace(/[\s-]/g, "");
+  const phone = parsed.data.phone;
   const lower = email.toLowerCase();
 
   const existing = await prisma.user.findUnique({ where: { phone } });

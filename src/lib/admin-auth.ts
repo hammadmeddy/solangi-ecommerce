@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { isAdminPhone } from "@/lib/api-auth";
 import { setSessionCookie, signSession } from "@/lib/session";
 import type { AuthRole } from "@/lib/auth";
+import { normalizePhone } from "@/lib/phone";
 
 /** An admin found by phone (spaces/dashes ignored) or email; null if not an active admin. */
 export async function findAdminByLogin(login: string) {
@@ -10,7 +11,7 @@ export async function findAdminByLogin(login: string) {
   const user = value.includes("@")
     ? // Emails aren't unique across accounts, so only an admin account matches.
       await prisma.user.findFirst({ where: { email: value.toLowerCase(), role: "admin" } })
-    : await prisma.user.findUnique({ where: { phone: value.replace(/[\s-]/g, "") } });
+    : await prisma.user.findUnique({ where: { phone: normalizePhone(value) } });
   if (!user || user.status !== "active") return null;
   if (!isAdminPhone(user.phone, user.role)) return null;
   return user;
