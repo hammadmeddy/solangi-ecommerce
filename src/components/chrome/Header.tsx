@@ -6,6 +6,8 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { NotificationBell } from "./NotificationBell";
 import { useCart } from "@/components/providers/CartProvider";
+import { useCustomer } from "@/components/providers/CustomerProvider";
+import { HeartIcon } from "@/components/catalog/WishlistButton";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { CurrencySwitcher } from "./CurrencySwitcher";
@@ -14,6 +16,8 @@ export function Header() {
   const t = useTranslations("Header");
   const { user } = useAuth();
   const { count } = useCart();
+  const { wishlist } = useCustomer();
+  const tw = useTranslations("Wishlist");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [desktopQ, setDesktopQ] = useState("");
@@ -85,6 +89,19 @@ export function Header() {
           </Link>
           <NotificationBell />
           <Link
+            href="/account/wishlist"
+            className="relative hidden sm:inline-flex items-center rounded-full px-2.5 py-1.5 hover:bg-white/70"
+            aria-label={wishlist.length ? tw("linkCount", { count: wishlist.length }) : tw("link")}
+            title={tw("link")}
+          >
+            <HeartIcon className="h-[18px] w-[18px]" />
+            {wishlist.length ? (
+              <span className="absolute -top-0.5 end-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--sale)] px-1 text-[0.6rem] font-bold text-white">
+                {wishlist.length}
+              </span>
+            ) : null}
+          </Link>
+          <Link
             href="/cart"
             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[0.8125rem] font-medium hover:bg-white/70"
             aria-label={t("cart")}
@@ -141,6 +158,10 @@ export function Header() {
         <div className="md:hidden border-t border-[var(--line)] bg-white/95 px-4 py-3 text-sm text-[var(--muted)]">
           <Link href={accountHref} className="block py-1 hover:text-[var(--ink)]">
             {user?.role === "admin" ? t("admin") : t("account")}
+          </Link>
+          <Link href="/account/wishlist" className="block py-1 hover:text-[var(--ink)]">
+            {tw("link")}
+            {wishlist.length ? ` (${wishlist.length})` : ""}
           </Link>
           <Link href="/search" className="block py-1 hover:text-[var(--ink)]">
             {t("search")}
