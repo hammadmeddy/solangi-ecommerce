@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { dangerBtn, EmptyState, FilterTabs, ghostBtn, inputClass, primaryBtn, StatusPill } from "./AdminBits";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
@@ -29,6 +30,7 @@ export function RewardDistribution({ grants, onChanged }: { grants: Grant[]; onC
   const tr = useTranslations("Rewards");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [filter, setFilter] = useState<GStatus>("pending");
   const [busyId, setBusyId] = useState<string | null>(null);
   const rows = filter ? grants.filter((g) => g.status === filter) : grants;
@@ -37,9 +39,9 @@ export function RewardDistribution({ grants, onChanged }: { grants: Grant[]; onC
   async function act(g: Grant, action: "approve" | "deliver" | "reject") {
     let note: string | undefined;
     if (action === "reject") {
-      note = prompt(t("rewardRejectPrompt"))?.trim();
+      note = (await dialog.prompt({ message: t("rewardRejectPrompt"), tone: "danger", minLength: 1 })) ?? undefined;
       if (!note) return;
-    } else if (action === "approve" && !confirm(t("rewardApproveConfirm", { name: g.customer.name, rank: g.rankName }))) {
+    } else if (action === "approve" && !(await dialog.confirm({ message: t("rewardApproveConfirm", { name: g.customer.name, rank: g.rankName }) }))) {
       return;
     }
     setBusyId(g.id);
@@ -126,6 +128,7 @@ export function CoinCashOuts({ onChanged }: { onChanged: () => Promise<void> }) 
   const tw = useTranslations("Wallet");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [rows, setRows] = useState<ClientCoinWithdrawal[]>([]);
   const [filter, setFilter] = useState<CStatus>("pending");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -141,12 +144,12 @@ export function CoinCashOuts({ onChanged }: { onChanged: () => Promise<void> }) 
   async function act(w: ClientCoinWithdrawal, action: "approve" | "complete" | "reject") {
     const body: Record<string, string> = { action };
     if (action === "complete") {
-      const ref = prompt(t("withdrawalPaidPrompt", { amount: format(w.valuePkr), account: w.accountNumber }))?.trim();
+      const ref = await dialog.prompt({ message: t("withdrawalPaidPrompt", { amount: format(w.valuePkr), account: w.accountNumber }), minLength: 1, multiline: false });
       if (!ref) return;
       body.paidRef = ref;
     }
     if (action === "reject") {
-      const note = prompt(t("cashOutRejectPrompt"))?.trim();
+      const note = await dialog.prompt({ message: t("cashOutRejectPrompt"), tone: "danger", minLength: 1 });
       if (!note) return;
       body.note = note;
     }

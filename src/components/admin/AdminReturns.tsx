@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import { dangerBtn, EmptyState, FilterTabs, ghostBtn, inputClass, primaryBtn, StatusPill } from "./AdminBits";
 import { apiGet, apiSend } from "@/lib/api-client";
@@ -16,6 +17,7 @@ export function AdminReturns() {
   const tc = useTranslations("Customer");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [all, setAll] = useState<ClientReturn[]>([]);
   const [filter, setFilter] = useState<Filter>("requested");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -132,9 +134,11 @@ export function AdminReturns() {
                           type="button"
                           disabled={busy}
                           className={primaryBtn}
-                          onClick={() => {
-                            const note = prompt(t("returnApproveNote")) ?? undefined;
-                            void act(r, { action: "approve", refundPkr: Math.max(0, Number(refundText) || 0), note: note?.trim() || undefined });
+                          onClick={async () => {
+                            // Cancel now stops the approval (the browser prompt used to approve anyway).
+                            const note = await dialog.prompt({ message: t("returnApproveNote"), confirmLabel: t("approve") });
+                            if (note === null) return;
+                            void act(r, { action: "approve", refundPkr: Math.max(0, Number(refundText) || 0), note: note || undefined });
                           }}
                         >
                           {t("approve")}
@@ -146,8 +150,8 @@ export function AdminReturns() {
                           type="button"
                           disabled={busy}
                           className={primaryBtn}
-                          onClick={() => {
-                            if (confirm(t("confirmRefundWallet", { amount: format(r.refundPkr), order: r.order }))) {
+                          onClick={async () => {
+                            if (await dialog.confirm({ message: t("confirmRefundWallet", { amount: format(r.refundPkr), order: r.order }) })) {
                               void act(r, { action: "refunded", method: "wallet" });
                             }
                           }}
@@ -158,8 +162,8 @@ export function AdminReturns() {
                           type="button"
                           disabled={busy}
                           className={ghostBtn}
-                          onClick={() => {
-                            if (confirm(t("confirmRefunded", { amount: format(r.refundPkr), order: r.order }))) {
+                          onClick={async () => {
+                            if (await dialog.confirm({ message: t("confirmRefunded", { amount: format(r.refundPkr), order: r.order }) })) {
                               void act(r, { action: "refunded", method: "manual" });
                             }
                           }}
@@ -172,8 +176,8 @@ export function AdminReturns() {
                       type="button"
                       disabled={busy}
                       className={dangerBtn}
-                      onClick={() => {
-                        const note = prompt(t("returnRejectNote"))?.trim();
+                      onClick={async () => {
+                        const note = await dialog.prompt({ message: t("returnRejectNote"), tone: "danger", minLength: 1, confirmLabel: t("reject") });
                         if (note) void act(r, { action: "reject", note });
                       }}
                     >

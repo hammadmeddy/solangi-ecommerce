@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import { useAdminMedia } from "@/components/providers/AdminMediaProvider";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
@@ -19,6 +20,7 @@ export function AdminSettings() {
   const [returnDays, setReturnDays] = useState("");
   const [minWithdrawal, setMinWithdrawal] = useState("");
   const toast = useToast();
+  const dialog = useDialog();
 
   useEffect(() => {
     void apiGet<{ settings: { defaultCommissionPct: number; returnWindowDays: number; minWithdrawalPkr: number } }>("/api/admin/settings")
@@ -71,7 +73,7 @@ export function AdminSettings() {
       setSaved(true);
       setTimeout(() => setSaved(false), 1800);
     } catch (err) {
-      alert(err instanceof Error ? err.message : t("saveFailed"));
+      toast.error(err instanceof Error ? err.message : t("saveFailed"));
     }
   }
 
@@ -187,12 +189,12 @@ export function AdminSettings() {
         <p className="mb-3 text-sm text-[var(--muted)]">{t("resetBody")}</p>
         <button
           type="button"
-          onClick={() => {
-            if (confirm(t("resetConfirm"))) {
+          onClick={async () => {
+            if (await dialog.confirm({ message: t("resetConfirm"), tone: "danger" })) {
               void resetMedia()
                 .then(() => setText(""))
                 .catch((err) => {
-                  alert(err instanceof Error ? err.message : t("saveFailed"));
+                  toast.error(err instanceof Error ? err.message : t("saveFailed"));
                 });
             }
           }}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useToast } from "@/components/ui/Toaster";
 import { AdminShell } from "./AdminShell";
 import { useAdminMedia } from "@/components/providers/AdminMediaProvider";
 import { CATALOG } from "@/lib/products";
@@ -10,20 +11,21 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 
 export function AdminCatalog() {
   const t = useTranslations("Admin");
+  const toast = useToast();
   const { format } = useCurrency();
   const { media, setProductImage } = useAdminMedia();
 
   async function onPick(id: string, file: File | undefined) {
     if (!file || !file.type.startsWith("image/")) return;
     if (file.size > 1_500_000) {
-      alert(t("fileTooLarge"));
+      toast.error(t("fileTooLarge"));
       return;
     }
     try {
       const dataUrl = await readFileAsDataUrl(file);
       await setProductImage(id, dataUrl);
     } catch (err) {
-      alert(err instanceof Error ? err.message : t("saveFailed"));
+      toast.error(err instanceof Error ? err.message : t("saveFailed"));
     }
   }
 
@@ -72,7 +74,7 @@ export function AdminCatalog() {
                     className="text-xs font-semibold text-[var(--sale)]"
                     onClick={() => {
                       void setProductImage(product.id, null).catch((err) => {
-                        alert(err instanceof Error ? err.message : t("saveFailed"));
+                        toast.error(err instanceof Error ? err.message : t("saveFailed"));
                       });
                     }}
                   >

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import { EmptyState, FilterTabs, StatusPill, inputClass } from "./AdminBits";
 import type { PlacedOrder } from "@/lib/cart";
@@ -18,6 +19,7 @@ export function AdminOrders() {
   const tc = useTranslations("Customer");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [orders, setOrders] = useState<PlacedOrder[]>([]);
   const [filter, setFilter] = useState<Filter>("open");
   const [q, setQ] = useState("");
@@ -54,7 +56,7 @@ export function AdminOrders() {
   const count = (s: string) => orders.filter((o) => o.status === s).length;
 
   async function updateStatus(order: PlacedOrder, status: OrderStatusValue) {
-    if (status === "cancelled" && !confirm(t("confirmCancelOrder", { id: order.id }))) return;
+    if (status === "cancelled" && !(await dialog.confirm({ message: t("confirmCancelOrder", { id: order.id }), tone: "danger" }))) return;
     await patchOrder(order, { status });
   }
 

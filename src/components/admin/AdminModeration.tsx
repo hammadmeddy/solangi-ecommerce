@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import {
   EmptyState,
@@ -38,6 +39,7 @@ export function AdminModeration() {
   const t = useTranslations("Admin");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [tab, setTab] = useState<Tab>("pending");
   const [items, setItems] = useState<Listing[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -123,8 +125,8 @@ export function AdminModeration() {
                       type="button"
                       className={dangerBtn}
                       disabled={busyId === item.id}
-                      onClick={() => {
-                        const note = prompt(t("rejectListingPrompt"))?.trim();
+                      onClick={async () => {
+                        const note = await dialog.prompt({ message: t("rejectListingPrompt"), tone: "danger", minLength: 1, confirmLabel: t("reject") });
                         if (note) void decide(item, "rejected", note);
                       }}
                     >

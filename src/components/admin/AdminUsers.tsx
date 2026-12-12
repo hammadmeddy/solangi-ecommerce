@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import {
   EmptyState,
@@ -47,6 +48,7 @@ export function AdminUsers() {
   const { user: me } = useAuth();
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [filter, setFilter] = useState<RoleFilter>("");
   const [q, setQ] = useState("");
@@ -171,8 +173,8 @@ export function AdminUsers() {
                         { value: "seller", label: t("roleSeller") },
                         { value: "admin", label: t("roleAdmin") },
                       ]}
-                      onChange={(role) => {
-                        if (role === "admin" && !confirm(t("confirmMakeAdmin", { name: user.name }))) return;
+                      onChange={async (role) => {
+                        if (role === "admin" && !(await dialog.confirm({ message: t("confirmMakeAdmin", { name: user.name }), tone: "danger" }))) return;
                         void patch(user, { role });
                       }}
                     />
@@ -181,8 +183,8 @@ export function AdminUsers() {
                         type="button"
                         className={`${dangerBtn} !px-3 !py-1.5 text-xs`}
                         disabled={busyId === user.id}
-                        onClick={() => {
-                          if (confirm(t("confirmSuspend", { name: user.name }))) {
+                        onClick={async () => {
+                          if (await dialog.confirm({ message: t("confirmSuspend", { name: user.name }), tone: "danger", confirmLabel: t("suspend") })) {
                             void patch(user, { status: "suspended" });
                           }
                         }}
