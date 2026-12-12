@@ -1,6 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import {
   Baby,
   BookOpen,
@@ -88,14 +89,28 @@ type MediaProps = {
 };
 
 function Photo({
-  src,
+  sources,
   label,
   className,
+  fallback,
 }: {
-  src: string;
+  sources: string[];
   label?: string;
   className: string;
+  fallback: ReactNode;
 }) {
+  // Try each source in turn; if every one fails (e.g. a stock photo was taken
+  // down), show the icon art instead of a broken-image box.
+  const [index, setIndex] = useState(0);
+  const key = sources.join("|");
+  const [forKey, setForKey] = useState(key);
+  if (forKey !== key) {
+    setForKey(key);
+    setIndex(0);
+  }
+  const src = sources[index];
+  if (!src) return <>{fallback}</>;
+
   return (
     <div
       className={`relative overflow-hidden bg-[var(--mist)] ${className}`}
@@ -104,10 +119,16 @@ function Photo({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        key={src}
         src={src}
         alt={label ?? ""}
         loading="lazy"
         decoding="async"
+        onError={() => setIndex((i) => i + 1)}
+        ref={(img) => {
+          // A server-rendered image can fail before React attaches onError.
+          if (img && img.complete && img.naturalWidth === 0) setIndex((i) => i + 1);
+        }}
         className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
@@ -131,13 +152,25 @@ export function CategoryMedia({
     : (productId && media.productImages[productId]) ||
       media.categoryImages[categoryId];
 
-  const photo =
-    adminSrc || src || categoryPhoto(categoryId) || undefined;
+  // Saved URL first, then today's curated category photo, then icon art.
+  const sources = [adminSrc, src, categoryPhoto(categoryId)].filter(
+    (u, i, all): u is string => !!u && all.indexOf(u) === i,
+  );
+  const art = <IconArt categoryId={categoryId} label={label} size={size} className={className} />;
+  return sources.length ? <Photo sources={sources} label={label} className={className} fallback={art} /> : art;
+}
 
-  if (photo) {
-    return <Photo src={photo} label={label} className={className} />;
-  }
-
+function IconArt({
+  categoryId,
+  label,
+  size,
+  className,
+}: {
+  categoryId: string;
+  label?: string;
+  size: "sm" | "md" | "lg";
+  className: string;
+}) {
   const Icon = getCategoryIcon(categoryId);
   const accent = getCategoryAccent(categoryId);
   const iconSize = size === "sm" ? 28 : size === "lg" ? 72 : 44;

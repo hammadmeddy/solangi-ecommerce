@@ -20,11 +20,11 @@ export const CATEGORY_PHOTOS: Record<string, string> = {
   baby:
     "https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=800&h=800&q=80",
   sports:
-    "https://images.unsplash.com/photo-1461896836934-ffe607ba6851?auto=format&fit=crop&w=800&h=800&q=80",
+    "https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&h=800&q=80",
   auto:
     "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=800&h=800&q=80",
   agri:
-    "https://images.unsplash.com/photo-1500937386664-56d1dfef3859?auto=format&fit=crop&w=800&h=800&q=80",
+    "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=800&h=800&q=80",
   industrial:
     "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=800&h=800&q=80",
   construction:
