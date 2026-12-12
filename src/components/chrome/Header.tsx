@@ -41,7 +41,7 @@ export function Header() {
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[rgba(247,244,238,0.88)] backdrop-blur-[14px]">
       <div className="wrap grid grid-cols-[auto_1fr_auto] items-center gap-3 md:gap-5 py-2.5 min-h-[72px]">
         <Link href="/" className="min-w-0" aria-label="Solangi Ecommerce home">
-          <SolangiLogo size={44} />
+          <SolangiLogo size={44} markClassName="h-[52px] w-[52px] md:h-11 md:w-11" />
         </Link>
 
         <form
@@ -68,7 +68,7 @@ export function Header() {
           </button>
         </form>
 
-        <div className="flex items-center gap-0.5 sm:gap-1">
+        <div className="flex items-center justify-self-end gap-0.5 sm:gap-1">
           <div className="hidden md:flex items-center">
             <LocaleSwitcher />
             <CurrencySwitcher />
