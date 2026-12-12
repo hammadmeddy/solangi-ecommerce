@@ -577,3 +577,46 @@ body {
     animation: none !important;
   }
 }
+
+/* Announcement bar: messages scroll across and loop. Pauses on hover/touch. */
+.marquee {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 32s linear infinite;
+}
+.marquee:hover .marquee-track,
+.marquee:active .marquee-track {
+  animation-play-state: paused;
+}
+.marquee-group {
+  display: flex;
+  flex-shrink: 0;
+}
+[dir="rtl"] .marquee-track {
+  animation-name: marquee-scroll-rtl;
+}
+@keyframes marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes marquee-scroll-rtl {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+/* Narrow phones: the header row also holds "Sign in", so drop the small captions
+   ("EN / UR", "CURRENCY") and keep the pills, which already show the choice. */
+@media (max-width: 399px) {
+  .ui-dropdown--compact .ui-dropdown__label {
+    display: none;
+  }
+}

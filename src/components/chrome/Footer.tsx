@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
 
 const PAYMENTS = ["Cash on delivery"] as const;
+const HELP = ["about", "faqs", "shipping", "privacy", "terms", "contact"] as const;
 
 export async function Footer() {
   const t = await getTranslations("Footer");
@@ -20,7 +21,9 @@ export async function Footer() {
             <p className="text-sm mt-3">
               {t("founder")}
               <br />
-              {t("email")}
+              <a href={`mailto:${t("email")}`} className="hover:text-white">
+                {t("email")}
+              </a>
             </p>
             <div className="mt-5 flex flex-wrap gap-2" aria-label="Payment methods">
               {PAYMENTS.map((mark) => (
@@ -74,7 +77,7 @@ export async function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/auth/register" className="hover:text-white">
+                <Link href="/auth/register?role=seller" className="hover:text-white">
                   {j("seller")}
                 </Link>
               </li>
@@ -101,19 +104,28 @@ export async function Footer() {
               {t("help")}
             </h4>
             <ul className="grid gap-2 text-sm">
-              <li>{t("about")}</li>
-              <li>{t("faqs")}</li>
-              <li>{t("shipping")}</li>
-              <li>{t("privacy")}</li>
-              <li>{t("terms")}</li>
-              <li>{t("contact")}</li>
+              {HELP.map((slug) => (
+                <li key={slug}>
+                  <Link href={`/help/${slug}`} className="hover:text-white">
+                    {t(slug)}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
 
         <div className="flex flex-wrap justify-between gap-3 border-t border-white/10 pt-4 text-[0.78rem] text-white/50">
           <span>{t("copy")}</span>
-          <span>{t("chromeNote")}</span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>{t("chromeNote")}</span>
+            <Link href="/help/privacy" className="hover:text-white">
+              {t("privacy")}
+            </Link>
+            <Link href="/help/terms" className="hover:text-white">
+              {t("terms")}
+            </Link>
+          </span>
         </div>
       </div>
     </footer>

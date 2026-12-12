@@ -1,21 +1,28 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { NotificationBell } from "./NotificationBell";
 import { useCart } from "@/components/providers/CartProvider";
+import { useCustomer } from "@/components/providers/CustomerProvider";
+import { HeartIcon } from "@/components/catalog/WishlistButton";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { CurrencySwitcher } from "./CurrencySwitcher";
+import { MobileMenu } from "./MobileMenu";
 
 export function Header() {
   const t = useTranslations("Header");
   const { user } = useAuth();
   const { count } = useCart();
+  const { wishlist } = useCustomer();
+  const tw = useTranslations("Wishlist");
+  const tmenu = useTranslations("Menu");
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const closeMenu = useCallback(() => setOpen(false), []);
   const [desktopQ, setDesktopQ] = useState("");
   const [mobileQ, setMobileQ] = useState("");
   const accountHref =
@@ -41,7 +48,7 @@ export function Header() {
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[rgba(247,244,238,0.88)] backdrop-blur-[14px]">
       <div className="wrap grid grid-cols-[auto_1fr_auto] items-center gap-3 md:gap-5 py-2.5 min-h-[72px]">
         <Link href="/" className="min-w-0" aria-label="Solangi Ecommerce home">
-          <SolangiLogo size={44} />
+          <SolangiLogo size={44} markClassName="h-[52px] w-[52px] md:h-11 md:w-11" />
         </Link>
 
         <form
@@ -68,7 +75,7 @@ export function Header() {
           </button>
         </form>
 
-        <div className="flex items-center gap-0.5 sm:gap-1">
+        <div className="flex items-center justify-self-end gap-0.5 sm:gap-1">
           <div className="hidden md:flex items-center">
             <LocaleSwitcher />
             <CurrencySwitcher />
@@ -85,6 +92,19 @@ export function Header() {
           </Link>
           <NotificationBell />
           <Link
+            href="/account/wishlist"
+            className="relative hidden sm:inline-flex items-center rounded-full px-2.5 py-1.5 hover:bg-white/70"
+            aria-label={wishlist.length ? tw("linkCount", { count: wishlist.length }) : tw("link")}
+            title={tw("link")}
+          >
+            <HeartIcon className="h-[18px] w-[18px]" />
+            {wishlist.length ? (
+              <span className="absolute -top-0.5 end-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--sale)] px-1 text-[0.6rem] font-bold text-white">
+                {wishlist.length}
+              </span>
+            ) : null}
+          </Link>
+          <Link
             href="/cart"
             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[0.8125rem] font-medium hover:bg-white/70"
             aria-label={t("cart")}
@@ -96,14 +116,27 @@ export function Header() {
           </Link>
           <button
             type="button"
-            className="md:hidden inline-flex h-10 w-10 flex-col items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-white"
-            aria-label={t("menu")}
+            className="md:hidden relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line)] bg-white"
+            aria-label={open ? tmenu("close") : t("menu")}
             aria-expanded={open}
+            aria-controls="mobile-menu"
             onClick={() => setOpen((v) => !v)}
           >
-            <span className="block h-[1.5px] w-4 bg-[var(--ink)]" />
-            <span className="block h-[1.5px] w-4 bg-[var(--ink)]" />
-            <span className="block h-[1.5px] w-4 bg-[var(--ink)]" />
+            <span
+              className={`absolute block h-[1.5px] w-4 bg-[var(--ink)] transition-transform duration-300 ${
+                open ? "rotate-45" : "-translate-y-[5px]"
+              }`}
+            />
+            <span
+              className={`absolute block h-[1.5px] w-4 bg-[var(--ink)] transition-opacity duration-200 ${
+                open ? "opacity-0" : "opacity-100"
+              }`}
+            />
+            <span
+              className={`absolute block h-[1.5px] w-4 bg-[var(--ink)] transition-transform duration-300 ${
+                open ? "-rotate-45" : "translate-y-[5px]"
+              }`}
+            />
           </button>
         </div>
       </div>
@@ -132,30 +165,19 @@ export function Header() {
         </button>
       </form>
 
-      <div className="md:hidden wrap flex gap-2 pb-3">
+      <div className="md:hidden wrap flex items-center gap-2 pb-3">
         <LocaleSwitcher variant="mobile" />
         <CurrencySwitcher variant="mobile" />
+        <Link
+          href={accountHref}
+          className="ms-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--ink)] px-3 py-1.5 text-[0.78rem] font-semibold text-[var(--cream)]"
+        >
+          <UserIcon />
+          {user ? (user.role === "admin" ? t("admin") : t("account")) : tmenu("signIn")}
+        </Link>
       </div>
 
-      {open ? (
-        <div className="md:hidden border-t border-[var(--line)] bg-white/95 px-4 py-3 text-sm text-[var(--muted)]">
-          <Link href={accountHref} className="block py-1 hover:text-[var(--ink)]">
-            {user?.role === "admin" ? t("admin") : t("account")}
-          </Link>
-          <Link href="/search" className="block py-1 hover:text-[var(--ink)]">
-            {t("search")}
-          </Link>
-          <Link href="/auth/register" className="block py-1 hover:text-[var(--ink)]">
-            Start selling
-          </Link>
-          <Link href="/auth/login" className="block py-1 hover:text-[var(--ink)]">
-            Login
-          </Link>
-          <Link href="/auth/admin" className="block py-1 hover:text-[var(--ink)]">
-            {t("admin")}
-          </Link>
-        </div>
-      ) : null}
+      <MobileMenu open={open} onClose={closeMenu} />
     </header>
   );
 }

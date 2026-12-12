@@ -92,11 +92,6 @@ export function LoginForm() {
           {t("toRegister")}
         </Link>
       </div>
-      <p className="mt-4 text-xs text-[var(--muted)]">
-        <Link href="/auth/admin" className="font-semibold text-[var(--gold)] hover:underline">
-          Admin panel access
-        </Link>
-      </p>
     </AuthShell>
   );
 }

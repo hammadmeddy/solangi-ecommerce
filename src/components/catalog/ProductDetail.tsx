@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/Toaster";
 import { modeLabel } from "@/lib/modes-catalog";
 import { productMode, type DemoProduct } from "@/lib/products";
 import { ProductReviews } from "./ProductReviews";
+import { WishlistButton } from "./WishlistButton";
 
 export function ProductDetail({ product }: { product: DemoProduct }) {
   const t = useTranslations("Catalog");
@@ -138,6 +139,7 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
             >
               {isService ? t("bookNow") : t("buyNow")}
             </button>
+            <WishlistButton product={product} variant="pill" />
             <Link
               href={modeHref}
               className="inline-flex rounded-full border border-[var(--line)] px-5 py-3 text-sm font-semibold hover:border-[var(--teal)] hover:text-[var(--teal)]"
