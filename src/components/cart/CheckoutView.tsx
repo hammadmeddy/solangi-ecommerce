@@ -163,8 +163,8 @@ export function CheckoutView() {
       </h1>
       <p className="mb-8 max-w-[48ch] text-[var(--muted)]">{t("checkoutSub")}</p>
 
-      <form className="grid gap-8 lg:grid-cols-[1.3fr_0.9fr]" onSubmit={onSubmit}>
-        <div className="grid gap-6">
+      <form className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)]" onSubmit={onSubmit}>
+        <div className="grid min-w-0 gap-6">
           <fieldset className="rounded-2xl border border-[var(--line)] bg-white/80 p-5">
             <legend className="px-1 font-display text-xl font-semibold">{t("delivery")}</legend>
             {addresses.length === 0 ? (
@@ -216,7 +216,7 @@ export function CheckoutView() {
           </fieldset>
         </div>
 
-        <aside className="h-fit rounded-2xl border border-[var(--line)] bg-white/80 p-5 md:p-6">
+        <aside className="h-fit min-w-0 rounded-2xl border border-[var(--line)] bg-white/80 p-5 md:p-6">
           <h2 className="font-display mb-4 text-xl font-semibold">{t("summary")}</h2>
           <ul className="mb-4 grid gap-2 text-sm">
             {lines.map((line) => (
