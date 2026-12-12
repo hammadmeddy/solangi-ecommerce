@@ -1331,5 +1331,17 @@
       "rejected": "Rejected"
     },
     "toWalletShort": "to wallet"
+  },
+  "Wishlist": {
+    "add": "Save to wishlist",
+    "remove": "Remove from wishlist",
+    "save": "Save",
+    "saved": "Saved",
+    "addedTitle": "Saved to your wishlist",
+    "addedDetail": "Find it under Account → Wishlist.",
+    "addedGuestDetail": "Saved on this device. Sign in to keep it on your account.",
+    "removedTitle": "Removed from your wishlist",
+    "link": "Wishlist",
+    "linkCount": "Wishlist ({count} saved)"
   }
 }

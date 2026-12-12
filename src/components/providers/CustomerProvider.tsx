@@ -59,6 +59,43 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
+/**
+ * Moves items a guest saved in this browser onto the account they just signed
+ * in to, then clears the browser copy. Items that fail to save stay in the browser.
+ */
+async function mergeGuestWishlist(server: WishlistItem[]): Promise<WishlistItem[]> {
+  const local = readJson<WishlistItem[]>(CUSTOMER_STORAGE.wishlist, []);
+  if (!Array.isArray(local) || local.length === 0) return server;
+  const onServer = new Set(server.map((w) => w.productId));
+  const merged = [...server];
+  const left: WishlistItem[] = [];
+  for (const item of local) {
+    if (!item?.productId || onServer.has(item.productId)) continue;
+    try {
+      // POST toggles; the item is not on the account, so this adds it.
+      await apiSend("POST", "/api/account/wishlist", {
+        productId: item.productId,
+        name: item.name,
+        category: item.category,
+        pricePkr: item.pricePkr,
+      });
+      merged.unshift(item);
+      onServer.add(item.productId);
+    } catch {
+      left.push(item);
+    }
+  }
+  if (left.length) writeJson(CUSTOMER_STORAGE.wishlist, left);
+  else {
+    try {
+      localStorage.removeItem(CUSTOMER_STORAGE.wishlist);
+    } catch {
+      /* ignore */
+    }
+  }
+  return merged;
+}
+
 export function CustomerProvider({ children }: { children: React.ReactNode }) {
   const { user, updateUser } = useAuth();
   const [ready, setReady] = useState(false);
@@ -93,7 +130,12 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
       ]);
       if (cancelled) return;
       setAddresses(addressRes.status === "fulfilled" ? addressRes.value.addresses || [] : []);
-      setWishlist(wishRes.status === "fulfilled" ? wishRes.value.wishlist || [] : []);
+      let serverWishlist = wishRes.status === "fulfilled" ? wishRes.value.wishlist || [] : [];
+      if (wishRes.status === "fulfilled") {
+        serverWishlist = await mergeGuestWishlist(serverWishlist);
+        if (cancelled) return;
+      }
+      setWishlist(serverWishlist);
       setOrders(orderRes.status === "fulfilled" ? orderRes.value.orders || [] : []);
       setReady(true);
     })();
