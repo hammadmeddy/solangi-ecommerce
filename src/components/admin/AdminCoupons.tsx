@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import { dangerBtn, EmptyState, ghostBtn, inputClass, primaryBtn, StatusPill } from "./AdminBits";
 import { apiGet, apiSend } from "@/lib/api-client";
@@ -71,6 +72,7 @@ export function AdminCoupons() {
   const t = useTranslations("Admin");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [coupons, setCoupons] = useState<ClientCoupon[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,7 +134,7 @@ export function AdminCoupons() {
   }
 
   async function remove(c: ClientCoupon) {
-    if (!confirm(t("couponDeleteConfirm", { code: c.code }))) return;
+    if (!(await dialog.confirm({ message: t("couponDeleteConfirm", { code: c.code }), tone: "danger" }))) return;
     await apiSend("DELETE", `/api/admin/coupons/${c.id}`).catch(() => undefined);
     await load();
   }

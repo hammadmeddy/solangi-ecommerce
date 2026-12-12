@@ -404,7 +404,11 @@
     "toWallet": "added to your wallet",
     "navRewards": "My SBI Coins",
     "coinDiscountLine": "SBI Coins used ({coins})",
-    "coinsEarnedLine": "You earned {coins} SBI Coins on this order"
+    "coinsEarnedLine": "You earned {coins} SBI Coins on this order",
+    "cancelTitle": "Cancel order {id}?",
+    "cancelBody": "The seller won't ship it. This can't be undone.",
+    "cancelYes": "Yes, cancel it",
+    "cancelKeep": "Keep order"
   },
   "Seller": {
     "eyebrow": "Seller portal",
@@ -552,7 +556,9 @@
     "earnCommissionByCategory": "Rate depends on the product category",
     "ratesTitle": "Solangi's commission by category",
     "ratesBody": "Solangi keeps this share of each sale in the category; you receive the rest after delivery.",
-    "ratesOwn": "Solangi has set a special rate of {pct}% for your store, so it applies in every category."
+    "ratesOwn": "Solangi has set a special rate of {pct}% for your store, so it applies in every category.",
+    "removeYes": "Remove",
+    "removeBody": "It will no longer show in the shop."
   },
   "Cart": {
     "loading": "Loading cart…",
@@ -1507,5 +1513,11 @@
         }
       ]
     }
+  },
+  "Dialog": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "required": "Required",
+    "minChars": "At least {count} characters"
   }
 }

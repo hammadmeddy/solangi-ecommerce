@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useSeller, type ListingInput } from "@/components/providers/SellerProvider";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
@@ -38,6 +39,7 @@ export function SellerListings() {
   const { listings, saveListing, removeListing, ready } = useSeller();
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [editing, setEditing] = useState<Draft | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -253,8 +255,14 @@ export function SellerListings() {
                     <button
                       type="button"
                       className="text-sm font-semibold text-[var(--sale)]"
-                      onClick={() => {
-                        if (!confirm(t("removeConfirm", { name: item.name }))) return;
+                      onClick={async () => {
+                        const ok = await dialog.confirm({
+                          title: t("removeConfirm", { name: item.name }),
+                          message: t("removeBody"),
+                          confirmLabel: t("removeYes"),
+                          tone: "danger",
+                        });
+                        if (!ok) return;
                         setError("");
                         void removeListing(item.id).catch((err) => {
                           setError(err instanceof Error ? err.message : t("saveFailed"));

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useCustomer } from "@/components/providers/CustomerProvider";
@@ -20,6 +21,7 @@ export function CustomerOrders() {
   const { user } = useAuth();
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const { orders, ready, refreshOrders, cancelOrder } = useCustomer();
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -33,7 +35,14 @@ export function CustomerOrders() {
   if (!user) return null;
 
   async function onCancel(orderId: string) {
-    if (!confirm(t("cancelConfirm", { id: orderId }))) return;
+    const ok = await dialog.confirm({
+      title: t("cancelTitle", { id: orderId }),
+      message: t("cancelBody"),
+      confirmLabel: t("cancelYes"),
+      cancelLabel: t("cancelKeep"),
+      tone: "danger",
+    });
+    if (!ok) return;
     setBusyId(orderId);
     try {
       await cancelOrder(orderId);

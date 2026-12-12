@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import { EmptyState, StatusPill, ghostBtn, inputClass, primaryBtn } from "./AdminBits";
 import { apiGet, apiSend } from "@/lib/api-client";
@@ -27,6 +28,7 @@ export function AdminPayouts() {
   const t = useTranslations("Admin");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [sellers, setSellers] = useState<SellerRow[]>([]);
   const [payouts, setPayouts] = useState<PayoutRow[]>([]);
   const [form, setForm] = useState({ sellerId: "", amountPkr: 0, periodLabel: "", note: "" });
@@ -67,11 +69,11 @@ export function AdminPayouts() {
   }
 
   async function markPaid(p: PayoutRow) {
-    const note = prompt(t("markPaidPrompt", { amount: format(p.amountPkr), store: p.storeName }));
+    const note = await dialog.prompt({ message: t("markPaidPrompt", { amount: format(p.amountPkr), store: p.storeName }) });
     if (note === null) return;
     setBusy(true);
     try {
-      await apiSend("PATCH", `/api/admin/payouts/${p.id}`, { status: "paid", note: note.trim() || undefined });
+      await apiSend("PATCH", `/api/admin/payouts/${p.id}`, { status: "paid", note: note || undefined });
       toast.success(t("payoutPaid"));
       await load();
     } catch (err) {
@@ -82,7 +84,7 @@ export function AdminPayouts() {
   }
 
   async function remove(p: PayoutRow) {
-    if (!confirm(t("payoutDeleteConfirm"))) return;
+    if (!(await dialog.confirm({ message: t("payoutDeleteConfirm"), tone: "danger" }))) return;
     setBusy(true);
     try {
       await apiSend("DELETE", `/api/admin/payouts/${p.id}`);

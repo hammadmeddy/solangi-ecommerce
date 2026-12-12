@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import {
   EmptyState,
@@ -54,6 +55,7 @@ export function AdminSellers() {
   const t = useTranslations("Admin");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [filter, setFilter] = useState<StoreStatus | "">("pending");
   const [sellers, setSellers] = useState<AdminSeller[]>([]);
   const [all, setAll] = useState<AdminSeller[]>([]);
@@ -176,8 +178,8 @@ export function AdminSellers() {
                       type="button"
                       className={dangerBtn}
                       disabled={busy}
-                      onClick={() => {
-                        const reason = prompt(t("rejectPrompt"))?.trim();
+                      onClick={async () => {
+                        const reason = await dialog.prompt({ message: t("rejectPrompt"), tone: "danger", minLength: 3, confirmLabel: t("reject") });
                         if (reason && reason.length >= 3) void act(s, { action: "reject", reason });
                       }}
                     >
@@ -207,9 +209,9 @@ export function AdminSellers() {
                         type="button"
                         className={dangerBtn}
                         disabled={busy}
-                        onClick={() => {
-                          const reason = prompt(t("suspendPrompt", { name: s.name }));
-                          if (reason !== null) void act(s, { action: "suspend", reason: reason.trim() || undefined });
+                        onClick={async () => {
+                          const reason = await dialog.prompt({ message: t("suspendPrompt", { name: s.name }), tone: "danger", confirmLabel: t("suspend") });
+                          if (reason !== null) void act(s, { action: "suspend", reason: reason || undefined });
                         }}
                       >
                         {t("suspend")}

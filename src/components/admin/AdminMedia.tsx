@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useToast } from "@/components/ui/Toaster";
 import { AdminShell } from "./AdminShell";
 import { useAdminMedia } from "@/components/providers/AdminMediaProvider";
 import { CATEGORIES } from "@/lib/categories";
@@ -11,6 +12,7 @@ const HERO_LABELS = ["Retail hero", "Flash hero", "Modes hero"];
 
 export function AdminMedia() {
   const t = useTranslations("Admin");
+  const toast = useToast();
   const { media, setCategoryImage, setHeroImage } = useAdminMedia();
 
   async function onPick(
@@ -19,14 +21,14 @@ export function AdminMedia() {
   ) {
     if (!file || !file.type.startsWith("image/")) return;
     if (file.size > 1_500_000) {
-      alert(t("fileTooLarge"));
+      toast.error(t("fileTooLarge"));
       return;
     }
     try {
       const dataUrl = await readFileAsDataUrl(file);
       await apply(dataUrl);
     } catch (err) {
-      alert(err instanceof Error ? err.message : t("saveFailed"));
+      toast.error(err instanceof Error ? err.message : t("saveFailed"));
     }
   }
 
@@ -73,7 +75,7 @@ export function AdminMedia() {
                       className="text-xs font-semibold text-[var(--sale)]"
                       onClick={() => {
                         void setHeroImage(i, null).catch((err) => {
-                          alert(err instanceof Error ? err.message : t("saveFailed"));
+                          toast.error(err instanceof Error ? err.message : t("saveFailed"));
                         });
                       }}
                     >
@@ -135,7 +137,7 @@ export function AdminMedia() {
                         className="text-[0.68rem] font-semibold text-[var(--sale)]"
                         onClick={() => {
                           void setCategoryImage(cat.id, null).catch((err) => {
-                            alert(err instanceof Error ? err.message : t("saveFailed"));
+                            toast.error(err instanceof Error ? err.message : t("saveFailed"));
                           });
                         }}
                       >

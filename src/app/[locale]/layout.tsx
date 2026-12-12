@@ -14,6 +14,7 @@ import { AnnouncementBar } from "@/components/chrome/AnnouncementBar";
 import { Header } from "@/components/chrome/Header";
 import { Footer } from "@/components/chrome/Footer";
 import { ToastProvider } from "@/components/ui/Toaster";
+import { DialogProvider } from "@/components/ui/Dialog";
 import "../globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -72,6 +73,7 @@ export default async function LocaleLayout({
       <body className="antialiased">
         <NextIntlClientProvider messages={messages}>
           <ToastProvider>
+          <DialogProvider>
           <AuthProvider>
             <AdminMediaProvider>
               <CustomerProvider>
@@ -88,6 +90,7 @@ export default async function LocaleLayout({
               </CustomerProvider>
             </AdminMediaProvider>
           </AuthProvider>
+          </DialogProvider>
           </ToastProvider>
         </NextIntlClientProvider>
       </body>

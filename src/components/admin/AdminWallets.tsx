@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
 import { dangerBtn, EmptyState, FilterTabs, ghostBtn, inputClass, primaryBtn, StatCard, StatusPill } from "./AdminBits";
 import { apiGet, apiSend } from "@/lib/api-client";
@@ -19,6 +20,7 @@ export function AdminWallets() {
   const tw = useTranslations("Wallet");
   const { format } = useCurrency();
   const toast = useToast();
+  const dialog = useDialog();
   const [tab, setTab] = useState<Tab>("withdrawals");
   const [wFilter, setWFilter] = useState<WStatus>("requested");
   const [withdrawals, setWithdrawals] = useState<ClientWithdrawal[]>([]);
@@ -67,11 +69,11 @@ export function AdminWallets() {
   async function decide(w: ClientWithdrawal, action: "paid" | "rejected") {
     let body: Record<string, string>;
     if (action === "paid") {
-      const ref = prompt(t("withdrawalPaidPrompt", { amount: format(w.amountPkr), account: w.accountNumber }))?.trim();
+      const ref = await dialog.prompt({ message: t("withdrawalPaidPrompt", { amount: format(w.amountPkr), account: w.accountNumber }), minLength: 1, multiline: false });
       if (!ref) return;
       body = { action, paidRef: ref };
     } else {
-      const note = prompt(t("withdrawalRejectPrompt"))?.trim();
+      const note = await dialog.prompt({ message: t("withdrawalRejectPrompt"), tone: "danger", minLength: 1 });
       if (!note) return;
       body = { action, note };
     }
