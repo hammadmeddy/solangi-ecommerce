@@ -34,7 +34,9 @@ export function SolangiLogo({
       />
       {variant === "full" ? (
         <span className="flex min-w-0 flex-col leading-tight">
-          <span className={`font-display text-[1.15rem] md:text-[1.35rem] font-bold tracking-tight ${titleColor}`}>
+          {/* The brand name is always Latin, so keep it left-to-right; in Urdu pages the gap
+              between the two words otherwise lands on the wrong side. */}
+          <span dir="ltr" className={`self-start font-display text-[1.15rem] md:text-[1.35rem] font-bold tracking-tight ${titleColor}`}>
             Solangi
             <span className={`ms-1.5 text-[0.72em] font-semibold ${gold}`}>Ecommerce</span>
           </span>

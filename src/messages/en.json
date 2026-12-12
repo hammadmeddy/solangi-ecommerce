@@ -127,8 +127,8 @@
     "privacy": "Privacy",
     "terms": "Terms",
     "contact": "Contact",
-    "copy": "© 2026 Solangi Ecommerce. Retail homepage MVP.",
-    "chromeNote": "EN / UR · Currency display switch"
+    "copy": "© 2026 Solangi Ecommerce. All rights reserved.",
+    "chromeNote": "Cash on delivery across Pakistan"
   },
   "Holding": {
     "back": "Back to home",
@@ -1343,5 +1343,166 @@
     "removedTitle": "Removed from your wishlist",
     "link": "Wishlist",
     "linkCount": "Wishlist ({count} saved)"
+  },
+  "Menu": {
+    "title": "Menu",
+    "close": "Close menu",
+    "hello": "Signed in as",
+    "myAccount": "My account",
+    "dashboard": "Admin dashboard",
+    "signIn": "Sign in",
+    "register": "Create account",
+    "shop": "Shop",
+    "yours": "Your Solangi",
+    "help": "Help",
+    "search": "Search",
+    "cart": "Cart",
+    "wishlist": "Wishlist",
+    "orders": "My orders",
+    "sell": "Start selling",
+    "contact": "Contact us",
+    "faqs": "FAQs",
+    "shipping": "Shipping & returns",
+    "signOut": "Sign out"
+  },
+  "Help": {
+    "crumb": "Help",
+    "lastUpdated": "Questions about this page? Email {email}.",
+    "about": {
+      "title": "About Solangi Ecommerce",
+      "intro": "Solangi Ecommerce is a Pakistani online marketplace built on one promise: your trust is our wealth.",
+      "sections": [
+        {
+          "h": "What we do",
+          "p": "One place to shop everyday essentials (Retail), order in bulk for your business (Wholesale), buy and sell pre-loved items (Used), and book trusted experts (Services)."
+        },
+        {
+          "h": "Who we are",
+          "p": "Solangi Ecommerce was founded by Imdad Ali Solangi to give Pakistani shoppers and small sellers a marketplace they can rely on, with cash on delivery and support in English and Urdu."
+        },
+        {
+          "h": "Sell with us",
+          "p": "Shops and individual sellers can apply to list their products. Create a seller account and our team reviews your application."
+        }
+      ]
+    },
+    "faqs": {
+      "title": "Frequently asked questions",
+      "intro": "Quick answers to what customers ask most.",
+      "sections": [
+        {
+          "h": "How do I create an account?",
+          "p": "Tap “Create account”, enter your name, Pakistani mobile number and email. We email you a 6-digit code to confirm it’s you. No password needed."
+        },
+        {
+          "h": "How do I pay?",
+          "p": "Cash on delivery: pay the rider when your order arrives. If you have a Solangi wallet balance or SBI Coins, you can use them at checkout."
+        },
+        {
+          "h": "How do I track my order?",
+          "p": "Sign in and open Account → Orders. Each order shows its status and, once shipped, the courier and tracking number."
+        },
+        {
+          "h": "Can I cancel an order?",
+          "p": "Yes, while it is still “Placed” (before the seller ships it). Open the order in Account → Orders and choose Cancel."
+        },
+        {
+          "h": "How do I return an item?",
+          "p": "Request a return from Account → Returns within the return window after delivery. See Shipping & Returns for the details."
+        },
+        {
+          "h": "I didn’t get my sign-in code",
+          "p": "Check your spam or promotions folder and make sure the email is correct. You can ask for a new code after a minute."
+        }
+      ]
+    },
+    "shipping": {
+      "title": "Shipping & returns",
+      "intro": "How delivery, payment and returns work on Solangi.",
+      "sections": [
+        {
+          "h": "Delivery",
+          "p": "We deliver across Pakistan through courier partners. Delivery time depends on your city and the seller. Once your order ships you’ll see the courier and tracking number in Account → Orders."
+        },
+        {
+          "h": "Delivery charges",
+          "p": "Any delivery charge is shown at checkout before you place the order. Current offers, such as free delivery on qualifying first orders, are shown at the top of the site."
+        },
+        {
+          "h": "Cash on delivery",
+          "p": "Pay the rider in cash when the parcel arrives. Please check the parcel before paying."
+        },
+        {
+          "h": "Returns",
+          "p": "If an item is damaged, wrong or not as described, request a return from Account → Returns within 7 days of delivery. Keep the item unused with its packaging and tags."
+        },
+        {
+          "h": "Refunds",
+          "p": "Once the return is received and approved, the refund is added to your Solangi wallet. You can spend it on your next order or request a withdrawal."
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "intro": "What we collect, why, and the choices you have.",
+      "sections": [
+        {
+          "h": "What we collect",
+          "p": "Your name, mobile number, email, delivery addresses, and your orders, reviews and support messages."
+        },
+        {
+          "h": "Why we use it",
+          "p": "To create your account, send sign-in codes, deliver your orders, keep you updated about them, and prevent fraud. We send offers by email only if you turn them on in Account → Settings."
+        },
+        {
+          "h": "Who sees it",
+          "p": "Sellers and courier partners get only what they need to fulfil your order (name, phone, address). We do not sell your personal information."
+        },
+        {
+          "h": "Your choices",
+          "p": "You can update your details in Account → Profile, change email preferences in Settings, and delete your account from Settings at any time."
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of use",
+      "intro": "The basic rules for using Solangi Ecommerce.",
+      "sections": [
+        {
+          "h": "Your account",
+          "p": "Use your own mobile number and email, and keep your sign-in codes private. You are responsible for orders placed from your account."
+        },
+        {
+          "h": "Orders and prices",
+          "p": "Prices are in Pakistani Rupees. An order is confirmed when the seller accepts it. If an item becomes unavailable we will cancel it and tell you."
+        },
+        {
+          "h": "Sellers",
+          "p": "Sellers must list genuine products with accurate descriptions and ship on time. Solangi may remove listings or suspend accounts that break these rules."
+        },
+        {
+          "h": "Reviews",
+          "p": "Reviews must be honest and about your own purchase. We may remove reviews that are abusive or misleading."
+        }
+      ]
+    },
+    "contact": {
+      "title": "Contact us",
+      "intro": "We’re here to help with orders, returns, selling, or anything else.",
+      "sections": [
+        {
+          "h": "Email",
+          "p": "admin@solangiecommerce.com: we reply as soon as we can."
+        },
+        {
+          "h": "Order help",
+          "p": "Signed in? Open Account → Support and start a ticket about your order. That’s the fastest way to reach us."
+        },
+        {
+          "h": "Selling on Solangi",
+          "p": "Create a seller account to apply. Our team reviews every application."
+        }
+      ]
+    }
   }
 }

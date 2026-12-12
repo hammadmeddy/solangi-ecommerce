@@ -5,6 +5,7 @@ import { findAdminByLogin, maskEmail, startAdminSession } from "@/lib/admin-auth
 import { hashPassword, passwordProblem } from "@/lib/password";
 import { sendOtpEmail, smtpConfigured } from "@/lib/mail";
 import { logActivity } from "@/lib/activity";
+import { errorRef } from "@/lib/error-ref";
 
 const PURPOSE = "admin_reset";
 
@@ -24,6 +25,16 @@ const bodySchema = z.discriminatedUnion("action", [
  * and sets the new password, signs out other devices and signs in here.
  */
 export async function POST(req: Request) {
+  try {
+    return await handle(req);
+  } catch (err) {
+    const ref = errorRef(err);
+    console.error(`[admin-reset] failed (${ref})`, err);
+    return jsonError(`Something went wrong. Please try again. (ref: ${ref})`, 500);
+  }
+}
+
+async function handle(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Check the details and try again", 400);
   const body = parsed.data;

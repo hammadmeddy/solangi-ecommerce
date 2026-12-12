@@ -6,6 +6,7 @@ import type { AuthRole } from "@/lib/auth";
 import { isAdminPhone } from "@/lib/api-auth";
 import { logActivity } from "@/lib/activity";
 import { normalizePhone } from "@/lib/phone";
+import { errorRef } from "@/lib/error-ref";
 
 const bodySchema = z.object({
   phone: z.string().min(10).max(20),
@@ -110,8 +111,9 @@ export async function POST(req: Request) {
       },
     });
   } catch (err) {
-    console.error(err);
-    return jsonError("Verify failed", 500);
+    const ref = errorRef(err);
+    console.error(`[verify-otp] failed (${ref})`, err);
+    return jsonError(`Could not sign you in right now. Please try again. (ref: ${ref})`, 500);
   }
 }
 

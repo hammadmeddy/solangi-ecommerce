@@ -5,6 +5,7 @@ import type { AuthRole } from "@/lib/auth";
 import { sendOtpEmail, smtpConfigured } from "@/lib/mail";
 import { isAdminPhone } from "@/lib/api-auth";
 import { normalizePhone } from "@/lib/phone";
+import { errorRef } from "@/lib/error-ref";
 
 const bodySchema = z.object({
   phone: z.string().min(10).max(20),
@@ -97,7 +98,8 @@ export async function POST(req: Request) {
       hint: !emailed ? code : undefined,
     });
   } catch (err) {
-    console.error(err);
-    return jsonError("OTP request failed", 500);
+    const ref = errorRef(err);
+    console.error(`[request-otp] failed (${ref})`, err);
+    return jsonError(`Could not send the code right now. Please try again. (ref: ${ref})`, 500);
   }
 }
