@@ -1363,7 +1363,10 @@
     "contact": "Contact us",
     "faqs": "FAQs",
     "shipping": "Shipping & returns",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "welcomeTitle": "Welcome to Solangi",
+    "welcomeBody": "Sign in to track orders, keep your wishlist and check out faster.",
+    "notifications": "Notifications"
   },
   "Help": {
     "crumb": "Help",

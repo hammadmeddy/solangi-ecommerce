@@ -109,19 +109,30 @@ export function MobileMenu({ open, onClose }: Props) {
               </Link>
             </div>
           ) : (
-            <div className="mb-4 grid grid-cols-2 gap-2">
+            <div className="mb-5 rounded-2xl border border-[var(--line)] bg-white/80 p-4">
+              <p className="font-display text-[1.35rem] font-semibold leading-tight text-[var(--ink)]">
+                {t("welcomeTitle")}
+              </p>
+              <p className="mb-4 mt-1 text-[0.8rem] leading-snug text-[var(--muted)]">{t("welcomeBody")}</p>
               <Link
                 href="/auth/login"
                 onClick={onClose}
-                className="rounded-full bg-[var(--ink)] px-3 py-2.5 text-center text-sm font-semibold text-[var(--cream)]"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ink)] text-[0.92rem] font-semibold text-[var(--cream)] active:bg-[var(--teal)]"
               >
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <circle cx="12" cy="8" r="3.5" />
+                  <path d="M5 19.5c1.8-3.2 4.2-4.8 7-4.8s5.2 1.6 7 4.8" />
+                </svg>
                 {t("signIn")}
               </Link>
               <Link
                 href="/auth/register"
                 onClick={onClose}
-                className="rounded-full border border-[var(--ink)] px-3 py-2.5 text-center text-sm font-semibold text-[var(--ink)]"
+                className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--ink)] bg-white text-[0.92rem] font-semibold text-[var(--ink)] active:bg-[var(--cream)]"
               >
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+                </svg>
                 {t("register")}
               </Link>
             </div>
@@ -141,7 +152,10 @@ export function MobileMenu({ open, onClose }: Props) {
               {t("wishlist")}
             </Item>
             {user && !isAdmin ? (
-              <Item href="/account/orders" onClose={onClose}>{t("orders")}</Item>
+              <>
+                <Item href="/account/orders" onClose={onClose}>{t("orders")}</Item>
+                <Item href="/account/notifications" onClose={onClose}>{t("notifications")}</Item>
+              </>
             ) : null}
             <Item href="/auth/register?role=seller" onClose={onClose}>{t("sell")}</Item>
           </Section>
