@@ -50,4 +50,6 @@ npm run start    # production (Hostinger Web Apps)
 
 ## Still later
 
-- Hostinger MySQL · JazzCash/EasyPaisa/Card · Affiliate/MLM/Investor engines
+- JazzCash/EasyPaisa/Card checkout · SMS sign-in codes · Affiliate and investor engines · Automatic payouts
+
+The live QA checklist is in [docs/qa-live-test.md](docs/qa-live-test.md).

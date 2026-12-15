@@ -3,91 +3,212 @@
 Site: https://solangiecommerce.com/en  
 Start only after a deployment is **Completed** and https://solangiecommerce.com/api/health returns `"db":"up"`.
 
-Use two inboxes and two phone numbers: one customer, one admin. The admin phone must already have role `admin` in the database (seeded admin, or promote the user under Admin → People).
+This guide covers everything merged up to PR #16: the shop, the customer panel (Phases A–C: returns, support, coupons, wallet, SBI Coins), the seller panel, and the admin panel with password sign-in. Each step says what should happen. If something else happens, note the step number, the account, and a screenshot.
 
 ## Before you start
 
 1. Open https://solangiecommerce.com/api/health
 2. Pass: `"ok": true` and `"db": "up"`
-3. Fail: `"db": "down"` — stop. The database is not connected. Do not file shop bugs until this passes.
+3. Fail: `"db": "down"`. Stop here: the database is not connected. Don't file shop bugs until this passes.
 
-## 1. Homepage and catalog
+### Accounts you need
 
-1. Open https://solangiecommerce.com/en
-2. Confirm the title Solangi Ecommerce, the line YOUR TRUST IS OUR WEALTH, category tiles, a hero, flash-sale products, featured products, and trending products.
-3. Open a category, for example Fashion. Products in that category should appear.
-4. Open a product. Name, price, and description should show. Add it to the cart.
-5. Header search: type `kurta`, submit. A matching product should appear. Clear filters and confirm the list returns.
+| Account | Used for | How to get it |
+|---|---|---|
+| **Customer A** | Most customer steps | Register a new phone and an inbox you can open (step 3) |
+| **Customer B** | Referral, cart switching | A second phone and inbox, registered through Customer A's referral link (step 13) |
+| **Seller** | Seller steps | A third phone and inbox; apply to sell, then approve as admin (step 14) |
+| **Admin** | Admin steps | An existing admin with a password (step 7) |
+
+Use test accounts only. Withdrawals and cash-outs never move money by themselves, but the admin's "Mark paid" records a payment as made. Use a made-up reference such as `TEST-1` and note it.
+
+## 1. Homepage, header and catalog
+
+1. Open https://solangiecommerce.com/en. You should see the title Solangi Ecommerce, the slogan YOUR TRUST IS OUR WEALTH, category tiles, a hero, flash-sale, featured and trending products.
+2. No product or category tile should show a broken-image icon. The Sports & Outdoor and Agriculture tiles show photos.
+3. The offers in the top bar scroll in a loop and pause while you touch or hover them.
+4. Open a category, for example Fashion. Products in that category appear.
+5. Open a product. Name, price, description and any approved reviews show.
+6. Header search: type `kurta` and submit. A matching product appears. Clear the filters and the list comes back.
+7. Footer: open About, FAQs, Shipping, Privacy, Terms and Contact. Each opens a page in English, and in Urdu after you switch language. The email address opens your mail app.
+
+**On a phone (or a browser at about 375px wide):**
+
+8. The header shows the logo, the slogan, the cart with its count, and the menu button at the right edge. The page doesn't scroll sideways.
+9. A Sign in button sits next to the language and currency pickers. It reads Account once you're signed in.
+10. Tap the menu button. A panel slides in over a dimmed page, grouped into Shop / Your Solangi / Help. It closes when you tap a link, tap outside it, or tap X.
+11. The menu has no Admin link unless you're signed in as an admin.
 
 ## 2. Language and currency
 
-1. Open Lang and choose UR. Text should switch to Urdu and the page should read right to left.
+1. Switch the language to UR. Text changes to Urdu and the page reads right to left. On a phone, the menu slides in from the left.
 2. Switch back to EN.
-3. Open Currency and choose USD, then back to PKR. The currency label and displayed prices should change. This is display only. Checkout totals are still stored in PKR.
+3. Switch the currency to USD, then back to PKR. The currency label and prices change. This is display only: checkout totals are always in PKR.
 
-## 3. Email login
+## 3. Customer sign-up and sign-in
 
-1. Open https://solangiecommerce.com/en/auth/login
-2. Enter a Pakistan mobile number and an email inbox you can open.
-3. Submit. A 6-digit code should arrive from `admin@solangiecommerce.com`.
-4. Enter the code. You should land on the account page.
-5. Enter a wrong code. The page should reject it.
-6. Request a new code, wait until the old one expires (10 minutes), and confirm the expired code is rejected.
+1. Open https://solangiecommerce.com/en/auth/register and register **Customer A** with a new phone and email.
+2. A 6-digit code arrives from `admin@solangiecommerce.com`. Enter it and the account opens.
+3. Sign out, then sign in at https://solangiecommerce.com/en/auth/login with the same phone.
+4. **Phone formats:** sign in again with the phone written as `+92 3xx xxxxxxx` (as WhatsApp shows it). You land in the **same** account, with the same orders and name, not a new empty one.
+5. **Code goes to the saved email:** sign in with Customer A's phone but type a **different** email. The code is still sent to Customer A's saved email, and the saved email doesn't change.
+6. **Wrong codes:** enter a wrong code. It's rejected. After 5 wrong tries even the right code stops working, and you need to request a new one.
+7. **Expired code:** request a code, wait more than 10 minutes, and enter it. It's rejected.
+8. If sign-in shows an error, write down the `ref:` text in the message (for example `ref: EAUTH`).
 
-## 4. Register
+## 4. Cart
 
-1. Open https://solangiecommerce.com/en/auth/register
-2. Register as a customer with a new phone and email.
-3. Complete the email code. The new account should open.
+1. While signed out, add a product to the cart. The header count shows 1.
+2. Sign in as Customer A. The product is in the cart **once**, with quantity 1.
+3. Refresh the page several times, and sign out and back in twice. The quantity stays 1.
+4. Change a quantity in the cart. The total follows the quantities.
+5. Sign out. The cart is empty (count 0).
+6. Sign in as **Customer B** in the same browser. Customer A's items don't appear.
+7. Sign back in as Customer A. Customer A's cart is still there.
 
-## 5. Cart and cash on delivery
+## 5. Wishlist
 
-1. While signed in, add two products and change quantities in the cart. The total should follow the quantities.
-2. Open checkout. The only payment method is cash on delivery.
-3. Choose or add an address and place the order.
-4. The success page should show an order id starting with `SE-`.
-5. Open Account → Orders. That order should be listed as Placed.
+1. While signed out, tap the heart on a product card. It fills in and the wishlist count in the header goes up.
+2. Sign in as Customer A. The saved product is in Account → Wishlist.
+3. On a product page, tap Save. Refresh. The product stays in the wishlist.
+4. Remove it. It's gone after a refresh.
 
-## 6. Addresses and wishlist
+## 6. Checkout, orders and cancelling
 
-1. Account → Addresses. Add an address, refresh, and confirm it is still there.
-2. Edit it, refresh, and confirm the edit stuck. Delete it and confirm it is gone.
-3. On a product, add it to the wishlist. Open Account → Wishlist, refresh, and confirm it remains. Remove it and confirm it is gone.
+Ask the admin to create a coupon first (step 15.4), for example `TEST10`, 10% off, no minimum.
 
-## 7. Admin
+1. As Customer A, add two products and open checkout.
+2. Choose or add an address. Account → Addresses keeps the address after a refresh, and you can edit or delete it there.
+3. Enter the coupon. The discount shows. A made-up code is rejected.
+4. Payment is cash on delivery. If Customer A has a wallet balance or SBI Coins, "Use my wallet balance" and "Use N SBI Coins" options appear (see steps 12 and 13).
+5. Place the order. The success page shows an order id starting with `SE-`.
+6. Account → Orders lists it as Placed, with a timeline. The bell in the header shows a new alert, and an "order placed" email arrives.
+7. Place a second order, then tap Cancel order. A Solangi pop-up (not the browser's grey box) asks "Cancel order SE-…?". Tap Keep order: nothing changes. Tap Cancel again and confirm: the order shows Cancelled.
+8. An order can only be cancelled while it is Placed.
 
-Sign in at https://solangiecommerce.com/en/auth/admin with an admin account. A customer who opens `/admin` should be sent away.
+## 7. Admin sign-in and admin accounts
 
-1. Orders: find the test order. Move it Placed → Packed → Shipped → Delivered. Sign back in as the customer and confirm Account → Orders shows the same status.
-2. Products: add a product with name, category, price, and stock. Find it on the shop. Edit the price. Set status to Draft and confirm the shop no longer shows it.
-3. People: change a test customer to Seller. Sign in as that person and confirm `/en/seller` opens.
-4. Photos: upload one hero or category image under 1.5 MB. Refresh the homepage or category and confirm the new image is used.
-5. Reviews: publish a review. Confirm it appears on the homepage. Reject or delete it and confirm it leaves the homepage.
-6. Settings: change the announcement text, save, and confirm the top bar updates.
+Admins sign in with a **password**. Email codes don't work for admin accounts.
 
-## 8. Seller
+1. Open https://solangiecommerce.com/en/auth/admin. If this admin has no password yet, choose **Set or reset password**. A code goes to the admin's **saved** email. Enter it and set a password of at least 8 characters, with letters and a number.
+2. Sign in with phone + password. Then sign out and sign in with email + password. Both work, and `+92…` spellings of the phone also work.
+3. A wrong password says the details are wrong, without saying which part. 5 wrong passwords lock the account for 15 minutes.
+4. Try to sign in as the admin through the customer sign-in page. No code is sent.
+5. As Customer A, open https://solangiecommerce.com/en/admin. You're sent away.
+6. Admin → Settings → Your admin password: change the password. Other devices signed in as this admin are signed out; this one stays signed in.
+7. Admin → People → Add admin: enter a name, mobile and email. That person gets an email telling them how to set their password.
 
-Use the account promoted to seller.
+## 8. Orders, tracking and alerts (admin → customer)
 
-1. Open https://solangiecommerce.com/en/seller
-2. Save the store name and city. Refresh and confirm they stuck.
-3. Create a listing with price and stock. Confirm it appears on the shop.
-4. Edit the price, then delete the listing and confirm the shop no longer shows it.
-5. A normal customer who opens `/en/seller` should be sent to their account.
+1. Admin → Orders: find Customer A's order. Use the filters and search to find it by `SE-` id.
+2. Move it Placed → Packed → Shipped. When shipping, add a courier and tracking number.
+3. As Customer A, the order shows the same status and the tracking number. An alert and an email arrive for each change.
+4. Move the order to Delivered. Customer A gets the alert, and Return and Review options appear on that order.
+5. Account → Settings: turn off order-update emails, then move another order on. The in-app alert still arrives, but no email does.
 
-## 9. Holding pages
+## 9. Reviews
 
-Open these and confirm each page only explains the program. There should be no signup, payout, rank, or investment form that saves data.
+1. As Customer A, review a product from the **delivered** order. A product from an order that wasn't delivered can't be reviewed, and you can only review a product once.
+2. The review waits for approval and doesn't show on the product yet.
+3. Admin → Reviews: publish it. It shows on the product page with a "Verified buyer" badge, and Customer A gets an alert.
+4. Reject or delete a review. It disappears from the product and the homepage.
+
+## 10. Returns and refunds
+
+1. As Customer A, open the delivered order and tap Request a return. Add a reason, details and, optionally, a photo. The return window is 7 days by default; the admin can change it in Settings.
+2. Account → Returns shows the request as pending.
+3. Admin → Returns: approve it with a refund amount (it can be less than the order), then choose **Refund to wallet**. Customer A's wallet goes up by that amount at once, and an alert and email arrive. A double click doesn't refund twice.
+4. On another return, choose Reject with a note. Customer A sees the note.
+5. **Mark refunded** (instead of Refund to wallet) only records a refund paid by hand. No money moves.
+6. A refunded order no longer counts toward the seller's earnings (step 14.8), and the SBI Coins it earned are taken back (step 13).
+
+## 11. Support
+
+1. As Customer A, open Account → Help & complaints and start a request, linked to an order.
+2. Admin → Support: reply. Customer A sees the reply in the thread and gets an email.
+3. Customer A closes the request, then reopens it.
+4. Customer B can't see Customer A's request.
+
+## 12. Wallet and withdrawals
+
+1. Admin → Wallets → Balances: find Customer A and credit Rs 1,000 with a reason. Customer A's Account → Wallet shows the new balance, with the reason in the history.
+2. At checkout, tick "Use my wallet balance". The wallet pays all or part of the order and any remainder stays cash on delivery. Cancel that order: the wallet amount comes back.
+3. Request a withdrawal below Rs 500. It's refused (the minimum is an admin setting).
+4. Request a withdrawal of Rs 500 to JazzCash, Easypaisa or a bank IBAN. The money leaves the balance right away, and a second withdrawal can't be requested while this one is open.
+5. Admin → Wallets: the request is in the queue with the full account details. Reject it with a reason: the money comes back and Customer A is told why.
+6. Request again, then choose Mark paid with a test reference. Customer A sees it as paid with that reference. This only records the payment: send nothing.
+7. Account → Settings → Delete account is blocked while the wallet has money or a withdrawal is open.
+
+## 13. SBI Coins, ranks, rewards and referrals
+
+How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's commission on the **seller** products in it, as coins worth Rs 0.50 each. Products sold by Solangi itself earn no coins. Example: a Rs 1,000 Fashion product from a seller, at 30% commission, gives Rs 300 commission, so the buyer gets 120 coins.
+
+1. Deliver an order that contains a seller's product (step 14). Customer A's My SBI Coins page shows the coins earned, and so does the order.
+2. My SBI Coins shows: available, lifetime and redeemed coins, the value in PKR, "1 coin = PKR 0.50", the Earned / Redeemed / By order tabs, and a statement you can download as CSV.
+3. At checkout, "Use N SBI Coins" pays up to 50% of the order (after the coupon). Cancel that order: the coins come back.
+4. Approve a return on an order that earned coins (step 10). Those coins are taken back. If the return is then rejected, they come back.
+5. **Rank and reward:** Admin → SBI Coins & ranks → Members, add enough coins to Customer A to pass the first rank (INNOVA, 10,000 lifetime coins). Customer A's rank goes up, and a **pending** reward appears under Reward distribution. No cash is paid yet.
+6. Approve the reward. The cash reward lands in Customer A's wallet. If the rank also has a gift, the reward stays Approved until you click Gift delivered. Rejecting a reward needs a reason and keeps the rank.
+7. **Cash out:** Customer A requests a coin cash-out of at least 1,000 coins. The coins are held at once. Admin → Coin cash-outs: approve, then complete it with a test reference, or reject it (the coins come back). Customer A gets an alert at each step. Cashing out never lowers lifetime coins or the rank.
+8. **Referral:** copy Customer A's referral link from My SBI Coins (it looks like `/auth/register?ref=SB…`). Register **Customer B** through it. When Customer B's **first** order is delivered, Customer A gets 100 coins and Customer B gets 50.
+9. Admin → SBI Coins & ranks → Rules: the share %, coin value, maximum % per order and referral coins can be changed. The rank editor only accepts targets that go up from level to level.
+
+## 14. Seller
+
+1. As the **Seller** account (a customer to begin with), apply to sell from the account page, or from https://solangiecommerce.com/en/auth/register?role=seller. The account page shows the application as pending.
+2. Admin → Sellers: approve the store. The seller receives an approval email. Rejecting, suspending or reinstating a store also sends an email with the admin's reason.
+3. Open https://solangiecommerce.com/en/seller. Save the store name and city, then refresh: they stick.
+4. Create a listing with a photo, price and stock. It goes to **Admin → Listing review** and isn't on the shop until approved. Approve it: it appears on the shop, and the seller gets an email.
+5. Edit the price: the change goes back to review. A stock-only change stays live.
+6. Customer A orders the seller's product. Seller → Orders shows it. The buyer's address only appears after the seller marks it Packed. Mark it Shipped with a courier and tracking number: Customer A sees the tracking.
+7. Seller → Earnings shows the commission rate for each category. Commission follows the product's category (for example Fashion 30%, Computers 12%) unless the admin set a rate for this seller.
+8. After delivery, the order counts in Earnings. Admin → Payouts shows what's owed (delivered sales minus commission minus payouts). Record a payout with a test note and mark it paid. The amount owed goes down. No money is sent.
+9. Delete the listing. The shop no longer shows it.
+10. Customer A opens https://solangiecommerce.com/en/seller and is sent to their account. A suspended seller loses access straight away.
+
+## 15. Admin — everything else
+
+1. **Dashboard:** the queues show open orders, returns, support requests, withdrawals, pending rewards and coin cash-outs.
+2. **Products:** add a product with name, category, price and stock, and find it on the shop. Edit the price. Set it to Draft: the shop no longer shows it.
+3. **People:** search for a user, open their details, suspend them (they're signed out at once), then reinstate them. The last admin can't be suspended or demoted.
+4. **Coupons:** create a coupon (percent or fixed, minimum order, maximum discount, dates, total uses, uses per customer). Turn it off: checkout rejects it. A cancelled order gives the coupon use back.
+5. **Photos & media / Catalog photos:** upload a hero or category image under 1.5 MB. Refresh the homepage or category: the new image shows.
+6. **Settings:** change the announcement text and confirm the top bar updates. Also check that the return window, minimum withdrawal and **Commission by category** can each be saved.
+7. **Reports:** choose a date range. Sales, commission, coupons, refunds, wallet, coin figures and the daily chart show. Export the orders as CSV and open it.
+8. Every confirmation and note box in the admin is a Solangi pop-up, not the browser's grey box. Pressing Cancel does nothing.
+
+## 16. Customer account settings
+
+1. Account → Profile: change the name and refresh: it sticks. The phone can't be edited.
+2. Account → Notifications: alerts are listed, and the bell's unread count goes down once you've read them.
+3. Account → Settings & security: the activity history lists recent sign-ins and actions.
+4. Sign in as Customer A in a second browser. In the first browser, choose Sign out other devices. The second browser is signed out.
+5. Delete account (use a spare account with no wallet money and no order on the way). It's deleted, and the same phone number can register again.
+
+## 17. Holding pages
+
+These pages only explain the program. There should be no signup, payout, rank or investment form on them.
 
 - https://solangiecommerce.com/en/affiliate
 - https://solangiecommerce.com/en/mlm
 - https://solangiecommerce.com/en/investor
 
+SBI Coins, ranks and referrals are built, but they live under My SBI Coins (step 13), not on these pages.
+
+## Known issues
+
+- After a session expires, the site can still look signed in until you sign out. Signing in again fixes it.
+
+## Waiting on the client — not bugs
+
+- **Coin value:** the site uses 1 coin = Rs 0.50 (from the rank table). The My SBI Coins spec said Rs 0.10. The admin can change it under Rules.
+- **Commission for Agriculture, Industrial, Construction and Services** isn't set, so the site default (10%) applies. The site has 18 categories and the client's list has 20.
+- **Help page text** (returns, shipping, privacy, terms) needs the client's review. No delivery fee or delivery time is promised.
+
 ## Not built — do not file these as bugs
 
-- JazzCash, EasyPaisa, card, and bank checkout
-- SMS one-time codes (email only)
-- Affiliate commission engine
-- MLM ranks, referrals, and payouts
-- Investor accounts or returns
-- Automatic “order shipped” email or SMS to the customer
+- JazzCash, Easypaisa, card and bank payment at checkout (checkout is cash on delivery, wallet or coins)
+- Automatic payouts: withdrawals, coin cash-outs and seller payouts are sent by hand and only recorded on the site
+- Sign-in codes by SMS (email only)
+- Affiliate commissions and investor accounts
+- Emails in Urdu (in-app alerts follow the site language; emails are English)
