@@ -8,6 +8,11 @@ import { SellerSpotlight } from "@/components/home/SellerSpotlight";
 import { JoinStrip } from "@/components/home/JoinStrip";
 import { WhyChooseUs } from "@/components/home/WhyChooseUs";
 import { Reviews } from "@/components/home/Reviews";
+import { LeadershipTeam } from "@/components/home/LeadershipTeam";
+
+/** Reviews, team, products and hero images come from the database: rebuild at most once a minute
+ *  (admin changes also refresh it straight away via refreshHomepage). */
+export const revalidate = 60;
 
 export default async function HomePage({
   params,
@@ -29,6 +34,7 @@ export default async function HomePage({
       <SellerSpotlight />
       <JoinStrip />
       <WhyChooseUs />
+      <LeadershipTeam />
       <Reviews />
     </>
   );

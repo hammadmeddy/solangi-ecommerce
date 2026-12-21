@@ -581,3 +581,32 @@ model CoinWithdrawal {
   @@index([status])
   @@index([userId])
 }
+
+/// "Subscribe Now" in the footer: emails for news, offers and service announcements.
+model NewsletterSubscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  locale         String    @default("en")
+  createdAt      DateTime  @default(now())
+  /// Set when the person asks to be removed; the row stays so a resubscribe is visible
+  unsubscribedAt DateTime?
+
+  @@index([unsubscribedAt, createdAt])
+}
+
+/// Board of Directors and management team shown on the homepage (admin → Team).
+model TeamMember {
+  id        String   @id @default(cuid())
+  name      String
+  title     String
+  /// board | management
+  grp       String   @default("board")
+  bio       String   @default("")
+  photoUrl  String?
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, grp, sortOrder])
+}

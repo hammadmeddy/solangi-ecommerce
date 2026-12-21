@@ -31,13 +31,16 @@ Use test accounts only. Withdrawals and cash-outs never move money by themselves
 5. Open a product. Name, price, description and any approved reviews show.
 6. Header search: type `kurta` and submit. A matching product appears. Clear the filters and the list comes back.
 7. Footer: open About, FAQs, Shipping, Privacy, Terms and Contact. Each opens a page in English, and in Urdu after you switch language. The email address opens your mail app.
+8. Footer details: the new round badge logo, "Founder & CEO: IMDAD ALI SOLANGI", the Kashmore address, the email, Help Line +92 334 2266200 (tapping it on a phone starts a call), the Facebook / Instagram / TikTok / YouTube / WhatsApp icons, only "Cash on delivery" as payment, and an **Our Services** column (Online Training marked Soon, Special Offers, D2C · B2C · C2C · B2B · C2B, Network Marketing, Affiliate Program, As an Investor).
+9. **Subscribe Now:** enter an email and Subscribe. A thank-you message replaces the form. Admin → Newsletter lists it; "Download list (CSV)" opens in Excel; Remove crosses it out.
+10. Homepage: no made-up reviews. Until a buyer's review is approved, the Customer reviews section explains how reviews appear. The Board of Directors section is hidden until Admin → Board & team has someone in it.
 
 **On a phone (or a browser at about 375px wide):**
 
-8. The header shows the logo, the slogan, the cart with its count, and the menu button at the right edge. The page doesn't scroll sideways.
-9. A Sign in button sits next to the language and currency pickers. It reads Account once you're signed in.
-10. Tap the menu button. A panel slides in over a dimmed page, grouped into Shop / Your Solangi / Help. It closes when you tap a link, tap outside it, or tap X.
-11. The menu has no Admin link unless you're signed in as an admin.
+11. The header shows the logo, the slogan, the cart with its count, and the menu button at the right edge. The page doesn't scroll sideways.
+12. A Sign in button sits next to the language and currency pickers. It reads Account once you're signed in.
+13. Tap the menu button. A panel slides in over a dimmed page, grouped into Shop / Your Solangi / Help. It closes when you tap a link, tap outside it, or tap X.
+14. The menu has no Admin link unless you're signed in as an admin.
 
 ## 2. Language and currency
 
@@ -115,7 +118,8 @@ Admins sign in with a **password**. Email codes don't work for admin accounts.
 1. As Customer A, review a product from the **delivered** order. A product from an order that wasn't delivered can't be reviewed, and you can only review a product once.
 2. The review waits for approval and doesn't show on the product yet.
 3. Admin → Reviews: publish it. It shows on the product page with a "Verified buyer" badge, and Customer A gets an alert.
-4. Reject or delete a review. It disappears from the product and the homepage.
+4. The published review also shows in **Customer reviews** on the homepage within a minute, with the product name. No redeploy is needed.
+5. Reject or delete a review. It disappears from the product and the homepage.
 
 ## 10. Returns and refunds
 
@@ -179,6 +183,12 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 6. **Settings:** change the announcement text and confirm the top bar updates. Also check that the return window, minimum withdrawal and **Commission by category** can each be saved.
 7. **Reports:** choose a date range. Sales, commission, coupons, refunds, wallet, coin figures and the daily chart show. Export the orders as CSV and open it.
 8. Every confirmation and note box in the admin is a Solangi pop-up, not the browser's grey box. Pressing Cancel does nothing.
+
+### Board & team
+
+1. Admin → Board & team → Add person: name, position, section (Board of Directors or Corporate & Management), a square photo. Save.
+2. The homepage shows "Board of Directors & Management" with the person in a round photo, within a minute.
+3. Untick "Show on the homepage": they disappear. Delete them: the photo is removed too.
 
 ## 16. Customer account settings
 
