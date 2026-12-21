@@ -3,7 +3,7 @@
 Site: https://solangiecommerce.com/en  
 Start only after a deployment is **Completed** and https://solangiecommerce.com/api/health returns `"db":"up"`.
 
-This guide covers everything merged up to PR #16: the shop, the customer panel (Phases A–C: returns, support, coupons, wallet, SBI Coins), the seller panel, and the admin panel with password sign-in. Each step says what should happen. If something else happens, note the step number, the account, and a screenshot.
+This guide covers everything merged up to the password sign-in change (client feedback of 19-12-2026): the shop, the customer panel (Phases A–C: returns, support, coupons, wallet, SBI Coins), the seller panel, and the admin panel with password sign-in. Each step says what should happen. If something else happens, note the step number, the account, and a screenshot.
 
 ## Before you start
 
@@ -16,7 +16,7 @@ This guide covers everything merged up to PR #16: the shop, the customer panel (
 | Account | Used for | How to get it |
 |---|---|---|
 | **Customer A** | Most customer steps | Register a new phone and an inbox you can open (step 3) |
-| **Customer B** | Referral, cart switching | A second phone and inbox, registered through Customer A's referral link (step 13) |
+| **Customer B** | Cart switching | A second phone and inbox, registered like Customer A |
 | **Seller** | Seller steps | A third phone and inbox; apply to sell, then approve as admin (step 14) |
 | **Admin** | Admin steps | An existing admin with a password (step 7) |
 
@@ -45,16 +45,20 @@ Use test accounts only. Withdrawals and cash-outs never move money by themselves
 2. Switch back to EN.
 3. Switch the currency to USD, then back to PKR. The currency label and prices change. This is display only: checkout totals are always in PKR.
 
-## 3. Customer sign-up and sign-in
+## 3. Sign-up, sign-in and passwords
 
-1. Open https://solangiecommerce.com/en/auth/register and register **Customer A** with a new phone and email.
-2. A 6-digit code arrives from `admin@solangiecommerce.com`. Enter it and the account opens.
-3. Sign out, then sign in at https://solangiecommerce.com/en/auth/login with the same phone.
-4. **Phone formats:** sign in again with the phone written as `+92 3xx xxxxxxx` (as WhatsApp shows it). You land in the **same** account, with the same orders and name, not a new empty one.
-5. **Code goes to the saved email:** sign in with Customer A's phone but type a **different** email. The code is still sent to Customer A's saved email, and the saved email doesn't change.
-6. **Wrong codes:** enter a wrong code. It's rejected. After 5 wrong tries even the right code stops working, and you need to request a new one.
-7. **Expired code:** request a code, wait more than 10 minutes, and enter it. It's rejected.
-8. If sign-in shows an error, write down the `ref:` text in the message (for example `ref: EAUTH`).
+Everyone except admins signs in with **mobile number or email + password**. The sign-in and sign-up pages have tabs for Customer, Seller / Vendor, Affiliate, MLM and Investor; it is one Solangi account, and the tab only decides which panel opens.
+
+1. Open https://solangiecommerce.com/en/auth/register and register **Customer A**: full name, mobile, email, password and confirm password. The eye button shows and hides the password. Mismatched passwords, fewer than 8 characters, or no number are refused before anything is sent.
+2. A 6-digit code arrives from `admin@solangiecommerce.com`. Enter it and the account opens. Until then no account exists. "Send a new code" works after a minute.
+3. Registering the same mobile or the same email again is refused.
+4. Sign out, then sign in at https://solangiecommerce.com/en/auth/login with the mobile and password. Then with the email (any capitals) and password. Then with the mobile written `+92 3xx xxxxxxx`. All open the **same** account.
+5. **Wrong password:** the message doesn't say whether the mobile/email or the password was wrong. 5 wrong passwords lock the account for 15 minutes, even for the right password.
+6. **Remember me:** with it ticked you stay signed in for 30 days. Unticked, closing the browser signs you out.
+7. **Tabs:** sign in with the Seller / Vendor tab: the seller panel opens. Affiliate, MLM and Investor open their information pages for now.
+8. **Forgot password:** sign out, choose Forgot password, enter Customer A's email. An email with a reset link arrives. The same message shows for an email that has no account. The link works once and for 30 minutes. After the reset every device is signed out, and the old password no longer works.
+9. **Accounts made before passwords:** they have no password yet. Signing in says to use Forgot password; after that they sign in normally.
+10. If sign-in shows an error, write down the `ref:` text in the message (for example `ref: EAUTH`).
 
 ## 4. Cart
 
@@ -93,7 +97,7 @@ Admins sign in with a **password**. Email codes don't work for admin accounts.
 1. Open https://solangiecommerce.com/en/auth/admin. If this admin has no password yet, choose **Set or reset password**. A code goes to the admin's **saved** email. Enter it and set a password of at least 8 characters, with letters and a number.
 2. Sign in with phone + password. Then sign out and sign in with email + password. Both work, and `+92…` spellings of the phone also work.
 3. A wrong password says the details are wrong, without saying which part. 5 wrong passwords lock the account for 15 minutes.
-4. Try to sign in as the admin through the customer sign-in page. No code is sent.
+4. Try to sign in as the admin through the customer sign-in page. It says admins use the admin sign-in page. Forgot password never sends a link for an admin account.
 5. As Customer A, open https://solangiecommerce.com/en/admin. You're sent away.
 6. Admin → Settings → Your admin password: change the password. Other devices signed in as this admin are signed out; this one stays signed in.
 7. Admin → People → Add admin: enter a name, mobile and email. That person gets an email telling them how to set their password.
@@ -139,7 +143,7 @@ Admins sign in with a **password**. Email codes don't work for admin accounts.
 6. Request again, then choose Mark paid with a test reference. Customer A sees it as paid with that reference. This only records the payment: send nothing.
 7. Account → Settings → Delete account is blocked while the wallet has money or a withdrawal is open.
 
-## 13. SBI Coins, ranks, rewards and referrals
+## 13. SBI Coins, ranks and rewards
 
 How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's commission on the **seller** products in it, as coins worth Rs 0.50 each. Products sold by Solangi itself earn no coins. Example: a Rs 1,000 Fashion product from a seller, at 30% commission, gives Rs 300 commission, so the buyer gets 120 coins.
 
@@ -150,8 +154,7 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 5. **Rank and reward:** Admin → SBI Coins & ranks → Members, add enough coins to Customer A to pass the first rank (INNOVA, 10,000 lifetime coins). Customer A's rank goes up, and a **pending** reward appears under Reward distribution. No cash is paid yet.
 6. Approve the reward. The cash reward lands in Customer A's wallet. If the rank also has a gift, the reward stays Approved until you click Gift delivered. Rejecting a reward needs a reason and keeps the rank.
 7. **Cash out:** Customer A requests a coin cash-out of at least 1,000 coins. The coins are held at once. Admin → Coin cash-outs: approve, then complete it with a test reference, or reject it (the coins come back). Customer A gets an alert at each step. Cashing out never lowers lifetime coins or the rank.
-8. **Referral:** copy Customer A's referral link from My SBI Coins (it looks like `/auth/register?ref=SB…`). Register **Customer B** through it. When Customer B's **first** order is delivered, Customer A gets 100 coins and Customer B gets 50.
-9. Admin → SBI Coins & ranks → Rules: the share %, coin value, maximum % per order and referral coins can be changed. The rank editor only accepts targets that go up from level to level.
+8. Admin → SBI Coins & ranks → Rules: the share %, coin value, maximum % per order and referral coins can be changed. The rank editor only accepts targets that go up from level to level.
 
 ## 14. Seller
 
@@ -179,11 +182,16 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 
 ## 16. Customer account settings
 
-1. Account → Profile: change the name and refresh: it sticks. The phone can't be edited.
+1. Account → Profile: change the name and refresh: it sticks. Mobile and email are shown but changed only under Settings & security.
 2. Account → Notifications: alerts are listed, and the bell's unread count goes down once you've read them.
-3. Account → Settings & security: the activity history lists recent sign-ins and actions.
-4. Sign in as Customer A in a second browser. In the first browser, choose Sign out other devices. The second browser is signed out.
-5. Delete account (use a spare account with no wallet money and no order on the way). It's deleted, and the same phone number can register again.
+3. Account → Settings & security → **Sign-in details**:
+   - Change password: needs the current password. Other devices are signed out; this one stays signed in.
+   - Change mobile: needs the password. From then on, sign in with the new number; the old one no longer works.
+   - Change email: needs the password, then a code sent to the **new** email. The old email gets a notice of the change.
+4. **Two-step sign-in:** turn it on (needs the password). Sign out and sign in: after the password, a code is emailed and must be entered. Turn it off again.
+5. **Active devices:** sign in as Customer A in a second browser. The first browser lists both, with "This device" on one. Sign out the other one: that browser is signed out at once. "Sign out all other devices" does the same for all of them.
+6. **Sign-in history** lists recent sign-ins with the device, and how (password, sign-up, password + code).
+7. Delete account (use a spare account with no wallet money and no order on the way). It's deleted, and the same phone number can register again.
 
 ## 17. Holding pages
 
@@ -193,11 +201,11 @@ These pages only explain the program. There should be no signup, payout, rank or
 - https://solangiecommerce.com/en/mlm
 - https://solangiecommerce.com/en/investor
 
-SBI Coins, ranks and referrals are built, but they live under My SBI Coins (step 13), not on these pages.
+SBI Coins and ranks are built, but they live under My SBI Coins (step 13), not on these pages. Referral links are hidden from customers until the MLM program is built.
 
 ## Known issues
 
-- After a session expires, the site can still look signed in until you sign out. Signing in again fixes it.
+- None known.
 
 ## Waiting on the client — not bugs
 
@@ -209,6 +217,6 @@ SBI Coins, ranks and referrals are built, but they live under My SBI Coins (step
 
 - JazzCash, Easypaisa, card and bank payment at checkout (checkout is cash on delivery, wallet or coins)
 - Automatic payouts: withdrawals, coin cash-outs and seller payouts are sent by hand and only recorded on the site
-- Sign-in codes by SMS (email only)
+- Codes by SMS (sign-up, two-step and email-change codes go by email only)
 - Affiliate commissions and investor accounts
 - Emails in Urdu (in-app alerts follow the site language; emails are English)

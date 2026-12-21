@@ -8,11 +8,12 @@ import { useToast } from "@/components/ui/Toaster";
 import { apiPost } from "@/lib/api-client";
 import type { AuthUser } from "@/lib/auth";
 import { AuthShell } from "./AuthShell";
-import { AuthButton, AuthField } from "./AuthField";
+import { AuthButton, AuthField, PasswordField } from "./AuthField";
 
 /** Admins sign in with phone (or email) and password — no email code. */
 export function AdminLoginForm() {
   const t = useTranslations("Admin");
+  const ts = useTranslations("Auth");
   const ta = useTranslations("Auth");
   const { adoptUser, user, ready } = useAuth();
   const router = useRouter();
@@ -58,14 +59,15 @@ export function AdminLoginForm() {
           hint={t("loginIdHint")}
           required
         />
-        <AuthField
+        <PasswordField
           label={t("passwordLabel")}
           name="password"
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
+          showLabel={ts("showPassword")}
+          hideLabel={ts("hidePassword")}
         />
         {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
         <AuthButton type="submit" busy={busy}>

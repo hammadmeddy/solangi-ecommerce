@@ -30,13 +30,31 @@ export async function getActiveSession(): Promise<SessionPayload | null> {
   if (!user || user.status !== "active") return null;
   // Signed out everywhere after this cookie was issued.
   if ((session.sv ?? 0) !== user.sessionVersion) return null;
+  if (session.sid && !(await deviceStillSignedIn(session.sid, user.id))) return null;
   return {
     sub: user.id,
     phone: user.phone,
     name: user.name,
     role: user.role as AuthRole,
     sv: user.sessionVersion,
+    sid: session.sid,
+    rm: session.rm,
   };
+}
+
+/** The device row exists, isn't signed out or expired. Touches lastSeenAt at most every 5 minutes. */
+export async function deviceStillSignedIn(sid: string, userId: string) {
+  const device = await prisma.userSession.findUnique({
+    where: { id: sid },
+    select: { userId: true, revokedAt: true, expiresAt: true, lastSeenAt: true },
+  });
+  if (!device || device.userId !== userId || device.revokedAt || device.expiresAt < new Date()) return false;
+  if (Date.now() - device.lastSeenAt.getTime() > 5 * 60_000) {
+    await prisma.userSession
+      .update({ where: { id: sid }, data: { lastSeenAt: new Date() } })
+      .catch(() => undefined);
+  }
+  return true;
 }
 
 export async function requireRoles(

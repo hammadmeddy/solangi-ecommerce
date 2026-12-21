@@ -6,7 +6,8 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { apiGet, apiPost, apiSend } from "@/lib/api-client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toaster";
-import { dangerBtn, ghostBtn, inputClass } from "@/components/admin/AdminBits";
+import { dangerBtn, inputClass } from "@/components/admin/AdminBits";
+import { SecurityPanel } from "@/components/account/SecurityPanel";
 import { CustomerShell } from "./CustomerShell";
 
 type Settings = { locale: "en" | "ur"; emailOrderUpdates: boolean; emailOffers: boolean };
@@ -88,18 +89,6 @@ export function CustomerSettings() {
     }
   }
 
-  async function signOutOthers() {
-    setBusy(true);
-    try {
-      await apiPost("/api/account/logout-all", {});
-      toast.success(t("signedOutOthers"));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("failed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function deleteAccount() {
     if (confirmText !== "DELETE") return;
     setBusy(true);
@@ -150,12 +139,7 @@ export function CustomerSettings() {
           {!user?.email ? <p className="text-xs text-[var(--sale)]">{t("noEmail")}</p> : null}
         </Section>
 
-        <Section title={t("securityTitle")}>
-          <p className="text-sm text-[var(--muted)]">{t("securityBody")}</p>
-          <button type="button" disabled={busy} className={`${ghostBtn} w-fit`} onClick={() => void signOutOthers()}>
-            {t("signOutOthers")}
-          </button>
-        </Section>
+        <SecurityPanel />
 
         <Section title={t("activityTitle")}>
           {activity.length === 0 ? (

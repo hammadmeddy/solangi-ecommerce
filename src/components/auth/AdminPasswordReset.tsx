@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/Toaster";
 import { apiPost } from "@/lib/api-client";
 import type { AuthUser } from "@/lib/auth";
 import { AuthShell } from "./AuthShell";
-import { AuthButton, AuthField } from "./AuthField";
+import { AuthButton, AuthField, PasswordField } from "./AuthField";
 
 /**
  * First-time password setup and forgotten passwords for admins: a code goes
@@ -16,6 +16,7 @@ import { AuthButton, AuthField } from "./AuthField";
  */
 export function AdminPasswordReset() {
   const t = useTranslations("Admin");
+  const ts = useTranslations("Auth");
   const ta = useTranslations("Auth");
   const { adoptUser } = useAuth();
   const router = useRouter();
@@ -110,24 +111,26 @@ export function AdminPasswordReset() {
             onChange={(e) => setCode(e.target.value)}
             required
           />
-          <AuthField
+          <PasswordField
             label={t("newPassword")}
             name="new-password"
-            type="password"
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             hint={t("passwordRule")}
             required
+            showLabel={ts("showPassword")}
+            hideLabel={ts("hidePassword")}
           />
-          <AuthField
+          <PasswordField
             label={t("newPasswordAgain")}
             name="new-password-again"
-            type="password"
             autoComplete="new-password"
             value={again}
             onChange={(e) => setAgain(e.target.value)}
             required
+            showLabel={ts("showPassword")}
+            hideLabel={ts("hidePassword")}
           />
           {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
           <AuthButton type="submit" busy={busy}>

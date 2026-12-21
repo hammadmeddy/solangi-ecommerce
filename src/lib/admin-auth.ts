@@ -1,7 +1,7 @@
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isAdminPhone } from "@/lib/api-auth";
-import { setSessionCookie, signSession } from "@/lib/session";
+import { startSession } from "@/lib/user-auth";
 import type { AuthRole } from "@/lib/auth";
 import { normalizePhone } from "@/lib/phone";
 
@@ -17,22 +17,13 @@ export async function findAdminByLogin(login: string) {
   return user;
 }
 
-export async function startAdminSession(user: User) {
+export async function startAdminSession(user: User, req?: Request) {
   const role: AuthRole = "admin";
   if (user.role !== "admin") {
     // Allow-listed phone (SOLANGI_ADMIN_PHONES) signing in for the first time.
     await prisma.user.update({ where: { id: user.id }, data: { role } });
   }
-  await setSessionCookie(
-    await signSession({ sub: user.id, phone: user.phone, name: user.name, role, sv: user.sessionVersion }),
-  );
-  return {
-    id: user.id,
-    name: user.name,
-    phone: user.phone,
-    email: user.email ?? undefined,
-    role,
-  };
+  return startSession(user, req, { remember: true, role, method: "admin password" });
 }
 
 export function maskEmail(email: string) {

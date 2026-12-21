@@ -14,10 +14,10 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <section className="wrap py-10 md:py-16">
-      <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-stretch">
+    <section className="wrap py-6 md:py-16">
+      <div className="mx-auto grid max-w-5xl gap-6 lg:gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-stretch">
         <aside
-          className="relative overflow-hidden rounded-2xl px-7 py-10 text-[var(--cream)] md:px-9"
+          className="relative order-last overflow-hidden rounded-2xl px-7 py-10 text-[var(--cream)] md:px-9 lg:order-none"
           style={{
             background:
               "linear-gradient(145deg, var(--ink) 0%, #144039 55%, #1a4d44 100%)",
@@ -53,7 +53,7 @@ export function AuthShell({
           </Link>
         </aside>
 
-        <div className="rounded-2xl border border-[var(--line)] bg-white/80 p-6 shadow-[0_18px_40px_rgba(12,36,33,0.06)] md:p-8">
+        <div className="rounded-2xl border border-[var(--line)] bg-white/80 p-5 shadow-[0_18px_40px_rgba(12,36,33,0.06)] md:p-8">
           <h2 className="font-display mb-2 text-[1.85rem] font-semibold leading-tight text-[var(--ink)]">
             {title}
           </h2>

@@ -95,6 +95,12 @@ export function CustomerNotifications() {
         return t(status === "approved" ? "notif.review_approved" : "notif.review_rejected", {
           product: String(d.product ?? ""),
         });
+      case "security":
+        return d.event === "phone"
+          ? t("notif.security_phone", { value: String(d.value ?? "") })
+          : d.event === "email"
+            ? t("notif.security_email", { value: String(d.value ?? "") })
+            : t("notif.security_password");
       default:
         return n.type;
     }

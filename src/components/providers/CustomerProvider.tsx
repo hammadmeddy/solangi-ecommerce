@@ -19,7 +19,7 @@ import type { AuthUser } from "@/lib/auth";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { useAuth } from "./AuthProvider";
 
-type ProfileInput = { name: string; email: string; city: string };
+type ProfileInput = { name: string; city: string };
 
 type CustomerContextValue = {
   ready: boolean;

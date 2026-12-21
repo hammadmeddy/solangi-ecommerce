@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { jsonOk } from "@/lib/api-map";
 import { clearSessionCookie, getSession } from "@/lib/session";
+import { deviceStillSignedIn } from "@/lib/api-auth";
 
 export async function GET() {
   const session = await getSession();
@@ -11,8 +12,11 @@ export async function GET() {
     await clearSessionCookie();
     return jsonOk({ user: null, suspended: user?.status === "suspended" });
   }
-  // Signed out everywhere after this cookie was issued.
-  if ((session.sv ?? 0) !== user.sessionVersion) {
+  // Signed out everywhere, or this device was signed out, after this cookie was issued.
+  if (
+    (session.sv ?? 0) !== user.sessionVersion ||
+    (session.sid && !(await deviceStillSignedIn(session.sid, user.id)))
+  ) {
     await clearSessionCookie();
     return jsonOk({ user: null });
   }
@@ -26,6 +30,7 @@ export async function GET() {
       city: user.city ?? undefined,
       role: user.role,
       locale: user.locale,
+      hasPassword: Boolean(user.passwordHash),
     },
   });
 }

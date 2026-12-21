@@ -3,7 +3,6 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { findAdminByLogin, startAdminSession } from "@/lib/admin-auth";
 import { LOCK_MINUTES, MAX_FAILED_LOGINS, verifyPassword } from "@/lib/password";
-import { logActivity } from "@/lib/activity";
 
 const bodySchema = z.object({
   login: z.string().trim().min(3).max(120),
@@ -43,8 +42,6 @@ export async function POST(req: Request) {
     return jsonError(WRONG, 401);
   }
 
-  await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
-  const client = await startAdminSession(user);
-  await logActivity(user.id, "login", "password", req);
+  const client = await startAdminSession(user, req);
   return jsonOk({ user: client });
 }

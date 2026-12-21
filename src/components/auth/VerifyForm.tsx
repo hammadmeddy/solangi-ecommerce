@@ -4,25 +4,24 @@ import { FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { homeForRole } from "@/lib/auth";
 import { useToast } from "@/components/ui/Toaster";
 import { AuthShell } from "./AuthShell";
 import { AuthButton, AuthField } from "./AuthField";
 
+/** Enter the emailed code: finishes a sign-up, or a sign-in with two-step sign-in on. */
 export function VerifyForm() {
   const t = useTranslations("Auth");
-  const { pending, completeVerify, clearPending } = useAuth();
+  const { pending, completeVerify, resendCode, clearPending, ready } = useAuth();
   const router = useRouter();
-  const [otp, setOtp] = useState("");
   const toast = useToast();
+  const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
-    if (!pending) {
-      router.replace("/auth/login");
-    }
-  }, [pending, router]);
+    if (ready && !pending) router.replace("/auth/login");
+  }, [ready, pending, router]);
 
   if (!pending) {
     return (
@@ -34,36 +33,42 @@ export function VerifyForm() {
       </AuthShell>
     );
   }
+  const current = pending;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!pending) return;
-    const wantsSeller = pending.mode === "register" && pending.role === "seller";
     setBusy(true);
     const result = await completeVerify(otp);
     setBusy(false);
     if (!result.ok) {
-      const message = t("errorOtp");
-      setError(message);
-      toast.error(message);
+      setError(result.error);
+      toast.error(result.error);
       return;
     }
     setError("");
-    toast.success(t("signedIn"));
-    // A new "seller" registration lands on the seller application form.
-    router.push(wantsSeller ? "/seller" : homeForRole(result.role ?? "customer"));
+    toast.success(current.mode === "register" ? t("accountCreated") : t("signedIn"));
+    router.push(current.next ?? "/account");
   }
 
-  const destination = pending.emailMasked || pending.email || pending.phone;
+  async function onResend() {
+    setResending(true);
+    const result = await resendCode();
+    setResending(false);
+    if (result.ok) toast.success(t("otpSent"), t("otpSentDetail"));
+    else toast.error(result.error);
+  }
 
   return (
-    <AuthShell title={t("verifyTitle")} subtitle={t("verifySide")}>
+    <AuthShell
+      title={current.mode === "register" ? t("verifyTitle") : t("twoFactorTitle")}
+      subtitle={t("verifySide")}
+    >
       <p className="mb-4 text-sm text-[var(--muted)]">
-        {t("verifySentEmail", { email: destination })}
+        {t("verifySentEmail", { email: current.emailMasked ?? "" })}
       </p>
-      {pending.demoHint ? (
+      {current.demoHint ? (
         <p className="mb-4 rounded-lg border border-[var(--line)] bg-[var(--mist)]/50 px-3 py-2 text-xs text-[var(--muted)]">
-          {t("otpDemoHint", { code: pending.demoHint })}
+          {t("otpDemoHint", { code: current.demoHint })}
         </p>
       ) : null}
       <form className="grid gap-4" onSubmit={onSubmit}>
@@ -73,25 +78,33 @@ export function VerifyForm() {
           inputMode="numeric"
           autoComplete="one-time-code"
           placeholder="123456"
+          maxLength={6}
           value={otp}
-          onChange={(e) => setOtp(e.target.value)}
+          onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
           hint={t("otpHint")}
           required
         />
-        {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-sm text-[var(--sale)]">
+            {error}
+          </p>
+        ) : null}
         <AuthButton type="submit" busy={busy}>
           {busy ? t("loading") : t("verifyCta")}
         </AuthButton>
-        <AuthButton
+        <AuthButton type="button" variant="ghost" busy={resending} onClick={() => void onResend()}>
+          {t("resendCode")}
+        </AuthButton>
+        <button
           type="button"
-          variant="ghost"
+          className="text-sm font-medium text-[var(--teal)] hover:underline"
           onClick={() => {
             clearPending();
-            router.push(pending.mode === "register" ? "/auth/register" : "/auth/login");
+            router.push(current.mode === "register" ? "/auth/register" : "/auth/login");
           }}
         >
-          {t("changePhone")}
-        </AuthButton>
+          {current.mode === "register" ? t("editDetails") : t("backToSignIn")}
+        </button>
       </form>
     </AuthShell>
   );

@@ -84,7 +84,6 @@ export function CustomerRewards() {
   const toast = useToast();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
-  const [origin, setOrigin] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   const [cashingOut, setCashingOut] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -106,7 +105,6 @@ export function CustomerRewards() {
   }, [tc]);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
     void load();
   }, [load]);
 
@@ -119,7 +117,6 @@ export function CustomerRewards() {
     data?.nextRank != null
       ? Math.min(100, Math.max(0, ((data.coinsEarnedTotal - prevTarget) / (data.nextRank.coinsRequired - prevTarget)) * 100))
       : 100;
-  const link = data ? `${origin}/${locale}/auth/register?ref=${data.referral.code}` : "";
   const openCashOut = data?.withdrawals.some((w) => w.status === "pending" || w.status === "approved") ?? false;
   const coinValue = (coins: number) =>
     data ? Math.floor((Math.max(0, coins) * Math.round(data.settings.coinValuePkr * 100)) / 100) : 0;
@@ -151,14 +148,6 @@ export function CustomerRewards() {
     URL.revokeObjectURL(url);
   }
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(link);
-      toast.success(t("copied"));
-    } catch {
-      toast.error(t("copyFailed"));
-    }
-  }
 
   async function submitCashOut(e: FormEvent) {
     e.preventDefault();
@@ -518,21 +507,6 @@ export function CustomerRewards() {
             )}
           </section>
 
-          {/* Referral */}
-          <section className="grid gap-3 rounded-2xl border border-[var(--line)] bg-white/80 p-5">
-            <h2 className="font-display text-lg font-semibold">{t("referTitle")}</h2>
-            <p className="text-sm text-[var(--muted)]">
-              {t("referBody", { you: data.settings.referrerCoins, friend: data.settings.refereeCoins })}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="rounded-lg bg-[var(--mist)] px-3 py-2 text-sm font-bold tracking-wider">{data.referral.code}</code>
-              <input readOnly value={link} aria-label={t("referLink")} className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-xs" />
-              <button type="button" className={ghostBtn} onClick={() => void copyLink()}>
-                {t("copy")}
-              </button>
-            </div>
-            <p className="text-xs text-[var(--muted)]">{t("referStats", { joined: data.referral.joined, rewarded: data.referral.rewarded })}</p>
-          </section>
         </div>
       )}
     </CustomerShell>

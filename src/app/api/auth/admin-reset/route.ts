@@ -6,6 +6,7 @@ import { hashPassword, passwordProblem } from "@/lib/password";
 import { sendOtpEmail, smtpConfigured } from "@/lib/mail";
 import { logActivity } from "@/lib/activity";
 import { errorRef } from "@/lib/error-ref";
+import { revokeOtherSessions } from "@/lib/user-auth";
 
 const PURPOSE = "admin_reset";
 
@@ -109,7 +110,8 @@ async function handle(req: Request) {
       sessionVersion: { increment: 1 },
     },
   });
-  const client = await startAdminSession(updated);
+  await revokeOtherSessions(user.id);
+  const client = await startAdminSession(updated, req);
   await logActivity(user.id, "settings", "password set", req);
   return jsonOk({ user: client });
 }
