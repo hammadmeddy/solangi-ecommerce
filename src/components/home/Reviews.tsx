@@ -9,6 +9,7 @@ export async function Reviews() {
   try {
     const rows = await prisma.review.findMany({
       where: { status: "approved" },
+      include: { product: { select: { name: true } } },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       take: 6,
     });
@@ -16,7 +17,7 @@ export async function Reviews() {
       id: r.id,
       quote: r.quote,
       author: r.author,
-      meta: r.meta,
+      meta: r.product ? (r.meta ? `${r.meta} · ${r.product.name}` : r.product.name) : r.meta,
       rating: r.rating,
     }));
   } catch {
@@ -33,7 +34,10 @@ export async function Reviews() {
           <p className="mt-1 max-w-[40ch] text-[0.95rem] text-[var(--muted)]">{t("sub")}</p>
         </div>
         {items.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">{t("empty")}</p>
+          <div className="max-w-2xl rounded-xl border border-dashed border-[var(--line)] bg-white/60 px-5 py-4 text-sm text-[var(--muted)]">
+            <p className="font-medium text-[var(--ink)]">{t("emptyTitle")}</p>
+            <p className="mt-1">{t("emptyHow")}</p>
+          </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-3">
             {items.map((item) => (

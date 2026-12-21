@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession as getSession } from "@/lib/api-auth";
 import { notify } from "@/lib/notify";
+import { refreshHomepage } from "@/lib/home-cache";
 
 /** Keeps a product's star rating equal to the average of its approved reviews. */
 async function syncProductRating(productId: string | null) {
@@ -65,6 +66,7 @@ export async function PATCH(
       });
     }
 
+    refreshHomepage();
     return jsonOk({
       review: {
         id: review.id,
@@ -95,6 +97,7 @@ export async function DELETE(
     const { id } = await ctx.params;
     const removed = await prisma.review.delete({ where: { id } });
     await syncProductRating(removed.productId);
+    refreshHomepage();
     return jsonOk({ ok: true });
   } catch (err) {
     console.error(err);

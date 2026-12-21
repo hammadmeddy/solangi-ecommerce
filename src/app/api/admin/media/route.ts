@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
 import { clearStoredMedia, ensureSiteSetting, readMediaState } from "@/lib/media-db";
 import { deleteManagedUpload, saveImageUpload } from "@/lib/uploads";
+import { refreshHomepage } from "@/lib/home-cache";
 
 const heroField = ["heroRetail", "heroFlash", "heroModes"] as const;
 
@@ -44,6 +45,7 @@ export async function PATCH(req: Request) {
     if (body.target === "reset") {
       await ensureSiteSetting();
       await clearStoredMedia();
+      refreshHomepage();
       return jsonOk({ media: await readMediaState() });
     }
 
@@ -53,6 +55,7 @@ export async function PATCH(req: Request) {
         where: { id: "solo" },
         data: { announcement: body.announcement.trim() },
       });
+      refreshHomepage();
       return jsonOk({ media: await readMediaState() });
     }
 
@@ -67,6 +70,7 @@ export async function PATCH(req: Request) {
         await deleteManagedUpload(category.imageUrl);
         await prisma.category.update({ where: { id: category.id }, data: { imageUrl } });
       }
+      refreshHomepage();
       return jsonOk({ media: await readMediaState() });
     }
 
@@ -81,6 +85,7 @@ export async function PATCH(req: Request) {
         await deleteManagedUpload(product.imageUrl);
         await prisma.product.update({ where: { id: product.id }, data: { imageUrl } });
       }
+      refreshHomepage();
       return jsonOk({ media: await readMediaState() });
     }
 
@@ -96,6 +101,7 @@ export async function PATCH(req: Request) {
       await deleteManagedUpload(previous);
       await prisma.siteSetting.update({ where: { id: "solo" }, data: { [field]: imageUrl } });
     }
+    refreshHomepage();
     return jsonOk({ media: await readMediaState() });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Upload failed";

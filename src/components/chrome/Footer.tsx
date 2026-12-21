@@ -3,30 +3,54 @@ import { Link } from "@/i18n/navigation";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
 import { SocialIcon } from "@/components/brand/SocialIcon";
 import { SOCIAL_LINKS } from "@/lib/social";
+import { NewsletterForm } from "./NewsletterForm";
+
+const HELPLINE = "+923342266200";
 
 const PAYMENTS = ["Cash on delivery"] as const;
 const HELP = ["about", "faqs", "shipping", "privacy", "terms", "contact"] as const;
 
 export async function Footer() {
   const t = await getTranslations("Footer");
-  const j = await getTranslations("Join");
 
   return (
     <footer className="bg-[var(--ink)] text-[rgba(247,244,238,0.78)] pt-12 pb-6">
       <div className="wrap">
+        <div className="mb-10">
+          <NewsletterForm />
+        </div>
         <div className="grid gap-8 mb-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <div className="mb-3">
               <SolangiLogo size={48} tone="light" showTagline={false} />
             </div>
             <p className="text-sm max-w-[34ch]">{t("tagline")}</p>
-            <p className="text-sm mt-3">
-              {t("founder")}
-              <br />
-              <a href={`mailto:${t("email")}`} className="hover:text-white">
-                {t("email")}
-              </a>
-            </p>
+            <dl className="mt-3 grid gap-1.5 text-sm">
+              <div>
+                <dt className="sr-only">{t("founderLabel")}</dt>
+                <dd>{t("founder")}</dd>
+              </div>
+              <div>
+                <dt className="inline text-white/55">{t("addressLabel")}: </dt>
+                <dd className="inline">{t("address")}</dd>
+              </div>
+              <div>
+                <dt className="inline text-white/55">{t("emailLabel")}: </dt>
+                <dd className="inline">
+                  <a href={`mailto:${t("email")}`} className="hover:text-white" dir="ltr">
+                    {t("email")}
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="inline text-white/55">{t("helpline")}: </dt>
+                <dd className="inline">
+                  <a href={`tel:${HELPLINE}`} className="font-semibold text-[var(--cream)] hover:text-white" dir="ltr">
+                    +92 334 2266200
+                  </a>
+                </dd>
+              </div>
+            </dl>
             <p className="mt-5 text-[0.75rem] font-semibold uppercase tracking-[0.12em] text-[var(--gold-light)]">{t("follow")}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {SOCIAL_LINKS.map((s) => (
@@ -82,37 +106,43 @@ export async function Footer() {
                   Services C2B
                 </Link>
               </li>
+              <li>
+                <Link href="/auth/register?as=seller" className="hover:text-white">
+                  {t("sellOn")}
+                </Link>
+              </li>
             </ul>
           </div>
 
           <div>
             <h4 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-[0.12em] text-[var(--gold-light)]">
-              {t("participate")}
+              {t("services")}
             </h4>
             <ul className="grid gap-2 text-sm">
               <li>
-                <Link href="/auth/register" className="hover:text-white">
-                  {j("customer")}
+                {t("svcTraining")} <span className="ms-1 rounded bg-white/10 px-1.5 py-0.5 text-[0.65rem] uppercase tracking-wide text-white/60">{t("soon")}</span>
+              </li>
+              <li>
+                <Link href="/#flash" className="hover:text-white">
+                  {t("svcOffers")}
                 </Link>
               </li>
               <li>
-                <Link href="/auth/register?role=seller" className="hover:text-white">
-                  {j("seller")}
+                <bdi dir="ltr">D2C · B2C · C2C · B2B · C2B</bdi>
+              </li>
+              <li>
+                <Link href="/mlm" className="hover:text-white">
+                  {t("svcNetwork")}
                 </Link>
               </li>
               <li>
                 <Link href="/affiliate" className="hover:text-white">
-                  {j("affiliate")}
-                </Link>
-              </li>
-              <li>
-                <Link href="/mlm" className="hover:text-white">
-                  {j("mlm")}
+                  {t("svcAffiliate")}
                 </Link>
               </li>
               <li>
                 <Link href="/investor" className="hover:text-white">
-                  {j("investor")}
+                  {t("svcInvestor")}
                 </Link>
               </li>
             </ul>
