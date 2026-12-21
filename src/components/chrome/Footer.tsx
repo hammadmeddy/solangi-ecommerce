@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
+import { SocialIcon } from "@/components/brand/SocialIcon";
+import { SOCIAL_LINKS } from "@/lib/social";
 
 const PAYMENTS = ["Cash on delivery"] as const;
 const HELP = ["about", "faqs", "shipping", "privacy", "terms", "contact"] as const;
@@ -25,6 +27,23 @@ export async function Footer() {
                 {t("email")}
               </a>
             </p>
+            <p className="mt-5 text-[0.75rem] font-semibold uppercase tracking-[0.12em] text-[var(--gold-light)]">{t("follow")}</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {SOCIAL_LINKS.map((s) => (
+                <li key={s.id}>
+                  <a
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("followOn", { site: s.label })}
+                    title={s.label}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/5 text-[var(--cream)] transition hover:border-[var(--gold-light)] hover:text-white"
+                  >
+                    <SocialIcon id={s.id} />
+                  </a>
+                </li>
+              ))}
+            </ul>
             <div className="mt-5 flex flex-wrap gap-2" aria-label="Payment methods">
               {PAYMENTS.map((mark) => (
                 <span

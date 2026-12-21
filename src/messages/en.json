@@ -128,7 +128,9 @@
     "terms": "Terms",
     "contact": "Contact",
     "copy": "© 2026 Solangi Ecommerce. All rights reserved.",
-    "chromeNote": "Cash on delivery across Pakistan"
+    "chromeNote": "Cash on delivery across Pakistan",
+    "follow": "Follow us",
+    "followOn": "Solangi on {site} (opens in a new tab)"
   },
   "Holding": {
     "back": "Back to home",
