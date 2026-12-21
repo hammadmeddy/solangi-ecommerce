@@ -48,8 +48,8 @@ export async function generateMetadata({
     description: t("description"),
     metadataBase: new URL("https://solangiecommerce.com"),
     icons: {
-      icon: [{ url: "/logo/solangi-mark.png", type: "image/png" }],
-      apple: [{ url: "/logo/solangi-mark.png" }],
+      icon: [{ url: "/icon.png", type: "image/png" }],
+      apple: [{ url: "/apple-icon.png" }],
     },
   };
 }

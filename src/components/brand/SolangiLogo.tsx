@@ -9,7 +9,7 @@ type Props = {
   markClassName?: string;
 };
 
-/** Solangi brand mark — teal & gold “S” with cart. */
+/** Solangi brand mark — the round green-and-gold badge (client logo, Dec 2026). */
 export function SolangiLogo({
   variant = "full",
   size = 44,
@@ -26,7 +26,7 @@ export function SolangiLogo({
     <span className={`inline-flex items-center gap-3 min-w-0 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/logo/solangi-mark.png"
+        src="/logo/solangi-mark.webp"
         alt="Solangi Ecommerce"
         width={size}
         height={size}
