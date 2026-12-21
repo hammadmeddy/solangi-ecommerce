@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
+import { coinsForOrder } from "@/lib/coins";
 import { commissionPctFor, OrderError, returnWindowDays, toClientOrder } from "@/lib/order-map";
 import { checkCoupon, claimCoupon, CouponError } from "@/lib/coupons";
 import { notify } from "@/lib/notify";
@@ -46,7 +47,18 @@ export async function GET() {
     returnWindowDays(),
   ]);
 
-  return jsonOk({ orders: orders.map((o) => toClientOrder(o, { returnWindowDays: windowDays })) });
+  const open = new Set(["placed", "confirmed", "packed", "shipped", "processing"]);
+  const expected = new Map<string, number>();
+  if (session.role !== "admin") {
+    for (const o of orders) {
+      if (open.has(o.status) && o.userId) expected.set(o.id, await coinsForOrder(o.items));
+    }
+  }
+  return jsonOk({
+    orders: orders.map((o) =>
+      toClientOrder(o, { returnWindowDays: windowDays, coinsExpected: expected.get(o.id) ?? 0 }),
+    ),
+  });
 }
 
 export async function POST(req: Request) {

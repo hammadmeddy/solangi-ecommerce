@@ -27,6 +27,7 @@ export type PlacedOrder = {
   coinsRedeemed?: number;
   coinDiscountPkr?: number;
   coinsAwarded?: number;
+  coinsExpected?: number;
   codDuePkr?: number;
   deliveredAt?: string | null;
   returnStatus?: string | null;

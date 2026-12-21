@@ -23,6 +23,7 @@ type Form = {
   perUserLimit: string;
   description: string;
   active: boolean;
+  showToCustomers: boolean;
 };
 
 const EMPTY: Form = {
@@ -37,6 +38,7 @@ const EMPTY: Form = {
   perUserLimit: "1",
   description: "",
   active: true,
+  showToCustomers: true,
 };
 
 /** Dates are picked as Pakistan calendar days. */
@@ -58,6 +60,7 @@ function toForm(c: ClientCoupon): Form {
     perUserLimit: String(c.perUserLimit),
     description: c.description,
     active: c.active,
+    showToCustomers: c.showToCustomers,
   };
 }
 
@@ -110,6 +113,7 @@ export function AdminCoupons() {
       perUserLimit: Number(form.perUserLimit || 1),
       description: form.description,
       active: form.active,
+      showToCustomers: form.showToCustomers,
     };
     try {
       if (form.id) await apiSend("PATCH", `/api/admin/coupons/${form.id}`, body);
@@ -195,6 +199,18 @@ export function AdminCoupons() {
             />
             {t("couponActive")}
           </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.showToCustomers}
+              onChange={(e) => setForm({ ...form, showToCustomers: e.target.checked })}
+              className="mt-0.5 h-4 w-4 accent-[var(--teal)]"
+            />
+            <span>
+              {t("couponShow")}
+              <span className="block text-xs text-[var(--muted)]">{t("couponShowHint")}</span>
+            </span>
+          </label>
           {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className={primaryBtn}>
@@ -224,6 +240,11 @@ export function AdminCoupons() {
                     <code className="rounded bg-[var(--mist)] px-1.5 py-0.5">{c.code}</code>
                     {c.kind === "percent" ? `${c.value}%` : format(c.value)} {t("off")}
                     <StatusPill status={status} label={t(`couponStatus_${status}`)} />
+                    {c.showToCustomers ? (
+                      <span className="rounded-full bg-[var(--mist)] px-2 py-0.5 text-[0.7rem] font-semibold text-[var(--teal)]">
+                        {t("couponShown")}
+                      </span>
+                    ) : null}
                   </p>
                   {c.description ? <p className="text-xs">{c.description}</p> : null}
                   <p className="text-xs text-[var(--muted)]">

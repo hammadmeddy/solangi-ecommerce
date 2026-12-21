@@ -123,12 +123,18 @@ Admins sign in with a **password**. Email codes don't work for admin accounts.
 
 ## 10. Returns and refunds
 
-1. As Customer A, open the delivered order and tap Request a return. Add a reason, details and, optionally, a photo. The return window is 7 days by default; the admin can change it in Settings.
+1. Before delivery, Account → Returns explains the steps and says no order can be returned yet; an open order says returns open after delivery. Once delivered, Account → Returns lists the order under "Orders you can return". Tap Request a return (there or on the order). Add a reason, details and, optionally, a photo. The return window is 7 days by default; the admin can change it in Settings.
 2. Account → Returns shows the request as pending.
 3. Admin → Returns: approve it with a refund amount (it can be less than the order), then choose **Refund to wallet**. Customer A's wallet goes up by that amount at once, and an alert and email arrive. A double click doesn't refund twice.
 4. On another return, choose Reject with a note. Customer A sees the note.
 5. **Mark refunded** (instead of Refund to wallet) only records a refund paid by hand. No money moves.
 6. A refunded order no longer counts toward the seller's earnings (step 14.8), and the SBI Coins it earned are taken back (step 13).
+
+### Coupons for customers
+
+1. Admin → Coupons: create a coupon with "Show to customers" ticked (it's ticked by default for new coupons).
+2. Customer A → Account → My coupons shows it with Copy code. At checkout the offer appears under the coupon box; tapping it applies it.
+3. A coupon with "Show to customers" unticked is not listed; it still works if typed.
 
 ## 11. Support
 
@@ -139,7 +145,7 @@ Admins sign in with a **password**. Email codes don't work for admin accounts.
 
 ## 12. Wallet and withdrawals
 
-1. Admin → Wallets → Balances: find Customer A and credit Rs 1,000 with a reason. Customer A's Account → Wallet shows the new balance, with the reason in the history.
+1. Account → Wallet explains how money comes in (refunds, rank rewards, Solangi credits) and how to use it; adding money isn't offered (cash on delivery only). Admin → Wallets → Balances: find Customer A and credit Rs 1,000 with a reason. Customer A's Account → Wallet shows the new balance, with the reason in the history.
 2. At checkout, tick "Use my wallet balance". The wallet pays all or part of the order and any remainder stays cash on delivery. Cancel that order: the wallet amount comes back.
 3. Request a withdrawal below Rs 500. It's refused (the minimum is an admin setting).
 4. Request a withdrawal of Rs 500 to JazzCash, Easypaisa or a bank IBAN. The money leaves the balance right away, and a second withdrawal can't be requested while this one is open.
@@ -149,9 +155,9 @@ Admins sign in with a **password**. Email codes don't work for admin accounts.
 
 ## 13. SBI Coins, ranks and rewards
 
-How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's commission on the **seller** products in it, as coins worth Rs 0.50 each. Products sold by Solangi itself earn no coins. Example: a Rs 1,000 Fashion product from a seller, at 30% commission, gives Rs 300 commission, so the buyer gets 120 coins.
+How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's margin on it, as coins worth Rs 0.50 each. For a seller's product the margin is the commission; for Solangi's own products it is the category's commission rate. Example: a Rs 1,000 Fashion product at 30% gives Rs 300 margin, so the buyer gets 120 coins. Open orders show "+N SBI Coins on delivery", and My SBI Coins shows the coins on the way.
 
-1. Deliver an order that contains a seller's product (step 14). Customer A's My SBI Coins page shows the coins earned, and so does the order.
+1. Place an order: Orders shows "+N SBI Coins on delivery" on it. Deliver it (Admin → Orders). Customer A's My SBI Coins page shows the coins earned, and so does the order.
 2. My SBI Coins shows: available, lifetime and redeemed coins, the value in PKR, "1 coin = PKR 0.50", the Earned / Redeemed / By order tabs, and a statement you can download as CSV.
 3. At checkout, "Use N SBI Coins" pays up to 50% of the order (after the coupon). Cancel that order: the coins come back.
 4. Approve a return on an order that earned coins (step 10). Those coins are taken back. If the return is then rejected, they come back.
