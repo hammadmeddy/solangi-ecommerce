@@ -1,47 +1,44 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useTranslations } from "next-intl";
-import { Link, useRouter } from "@/i18n/navigation";
-import { useAuth } from "@/components/providers/AuthProvider";
+import { useLocale, useTranslations } from "next-intl";
+import { MailCheck } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import { apiPost } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toaster";
 import { AuthShell } from "./AuthShell";
 import { AuthButton, AuthField } from "./AuthField";
 
+/** Forgot password: email only. A link to set a new password is emailed. */
 export function ForgotForm() {
   const t = useTranslations("Auth");
-  const { startLogin } = useAuth();
-  const router = useRouter();
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const locale = useLocale();
   const toast = useToast();
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  function fail(message: string) {
-    setError(message);
-    toast.error(message);
-  }
+  const [sent, setSent] = useState(false);
+  const [demoLink, setDemoLink] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const cleaned = phone.replace(/\s/g, "");
-    if (cleaned.length < 10) {
-      fail(t("errorPhone"));
-      return;
-    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      fail(t("errorEmail"));
+      setError(t("errorEmail"));
       return;
     }
     setError("");
     setBusy(true);
     try {
-      await startLogin({ phone: cleaned, email: email.trim() });
-      toast.success(t("otpSent"), t("otpSentDetail"));
-      router.push("/auth/verify");
-    } catch {
-      fail(t("errorOtpSend"));
+      const res = await apiPost<{ ok: true; demoLink?: string }>("/api/auth/forgot", {
+        email: email.trim(),
+        locale,
+      });
+      setDemoLink(res.demoLink ?? null);
+      setSent(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t("errorGeneric");
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -49,36 +46,49 @@ export function ForgotForm() {
 
   return (
     <AuthShell title={t("forgotTitle")} subtitle={t("forgotSide")}>
-      <form className="grid gap-4" onSubmit={onSubmit}>
-        <AuthField
-          label={t("phone")}
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          placeholder="03XXXXXXXXX"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          hint={t("forgotHint")}
-          required
-        />
-        <AuthField
-          label={t("email")}
-          name="email"
-          type="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          hint={t("emailOtpHint")}
-          required
-        />
-        {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
-        <AuthButton type="submit" busy={busy}>
-          {busy ? t("loading") : t("sendResetOtp")}
-        </AuthButton>
-      </form>
+      {sent ? (
+        <div className="grid gap-4 text-sm">
+          <MailCheck size={36} className="text-[var(--teal)]" aria-hidden />
+          <p className="text-[var(--ink)]">{t("forgotSent", { email: email.trim() })}</p>
+          <p className="text-[var(--muted)]">{t("forgotSentHint")}</p>
+          {demoLink ? (
+            <p className="break-all rounded-lg border border-[var(--line)] bg-[var(--mist)]/50 px-3 py-2 text-xs text-[var(--muted)]">
+              {t("forgotDemoLink")}{" "}
+              <a href={demoLink} className="text-[var(--teal)] underline">
+                {demoLink}
+              </a>
+            </p>
+          ) : null}
+          <AuthButton type="button" variant="ghost" onClick={() => setSent(false)}>
+            {t("forgotTryAgain")}
+          </AuthButton>
+        </div>
+      ) : (
+        <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+          <AuthField
+            label={t("email")}
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            hint={t("forgotHint")}
+            required
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-[var(--sale)]">
+              {error}
+            </p>
+          ) : null}
+          <AuthButton type="submit" busy={busy}>
+            {busy ? t("loading") : t("sendResetLink")}
+          </AuthButton>
+        </form>
+      )}
       <p className="mt-4 text-sm">
         <Link href="/auth/login" className="font-semibold text-[var(--teal)] hover:underline">
-          {t("toLogin")}
+          {t("backToSignIn")}
         </Link>
       </p>
     </AuthShell>

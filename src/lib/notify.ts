@@ -21,7 +21,8 @@ export type NotificationData =
   | { type: "coin_withdrawal_update"; withdrawal: string; status: string; coins: number; valuePkr: number; note?: string }
   | { type: "withdrawal_update"; withdrawal: string; status: string; amountPkr: number; note?: string }
   | { type: "ticket_reply"; ticket: string; subject: string }
-  | { type: "review_update"; product: string; productId: string; status: string };
+  | { type: "review_update"; product: string; productId: string; status: string }
+  | { type: "security"; event: "password" | "phone" | "email"; value?: string };
 
 function linkFor(n: NotificationData) {
   switch (n.type) {
@@ -43,8 +44,16 @@ function linkFor(n: NotificationData) {
       return `/account/support?t=${n.ticket}`;
     case "review_update":
       return `/product/${n.productId}`;
+    case "security":
+      return "/account/settings";
   }
 }
+
+const SECURITY_LINES: Record<string, (value?: string) => { subject: string; line: string }> = {
+  password: () => ({ subject: "Your Solangi password was changed", line: "The password for your Solangi account was just changed." }),
+  phone: (v) => ({ subject: "Your Solangi mobile number was changed", line: `You now sign in with the mobile number ${v ?? ""}.` }),
+  email: (v) => ({ subject: "Your Solangi email was changed", line: `Codes and password links now go to ${v ?? "a new address"}.` }),
+};
 
 function money(pkr: number) {
   return `Rs ${pkr.toLocaleString("en-PK")}`;
@@ -59,6 +68,15 @@ const STATUS_WORDS: Record<string, string> = {
 
 function emailFor(n: NotificationData): Message | null {
   switch (n.type) {
+    case "security": {
+      const { subject, line } = SECURITY_LINES[n.event](n.value);
+      return {
+        subject,
+        heading: subject,
+        lines: [line, "If this wasn't you, use “Forgot password” right away and contact Solangi support."],
+        cta: { label: "Open Settings & security", path: "/en/account/settings" },
+      };
+    }
     case "order_placed":
       return {
         subject: `Order ${n.order} confirmed`,
@@ -188,8 +206,12 @@ function emailFor(n: NotificationData): Message | null {
   }
 }
 
-/** Saves the alert and emails it when the customer has order emails switched on. Never throws. */
-export async function notify(userId: string | null | undefined, n: NotificationData) {
+/**
+ * Saves the alert and emails it when the customer has order emails switched on.
+ * Security alerts are always emailed, to `opts.emailTo` when given (the old
+ * address after an email change). Never throws.
+ */
+export async function notify(userId: string | null | undefined, n: NotificationData, opts: { emailTo?: string | null } = {}) {
   if (!userId) return;
   try {
     const { type, ...data } = n;
@@ -201,9 +223,10 @@ export async function notify(userId: string | null | undefined, n: NotificationD
       select: { name: true, email: true, emailOrderUpdates: true, status: true },
     });
     const mail = emailFor(n);
-    if (!mail || !user || user.status !== "active" || !user.emailOrderUpdates) return;
+    const always = n.type === "security";
+    if (!mail || !user || user.status !== "active" || (!user.emailOrderUpdates && !always)) return;
     // Don't make the person who triggered this wait on the mail server.
-    void deliver({ name: user.name, email: user.email }, mail);
+    void deliver({ name: user.name, email: opts.emailTo ?? user.email }, mail);
   } catch (err) {
     console.error("[notify] failed", n.type, err);
   }

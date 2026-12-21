@@ -1,4 +1,7 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+"use client";
+
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
 
 export function AuthField({
   label,
@@ -51,5 +54,47 @@ export function AuthButton({
       ) : null}
       {children}
     </button>
+  );
+}
+
+/** Password input with a show/hide button. */
+export function PasswordField({
+  label,
+  hint,
+  showLabel,
+  hideLabel,
+  ...props
+}: {
+  label: string;
+  hint?: string;
+  showLabel: string;
+  hideLabel: string;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [visible, setVisible] = useState(false);
+  const id = props.id ?? props.name;
+  return (
+    <div className="grid gap-1.5 text-sm">
+      <label htmlFor={id} className="font-medium text-[var(--ink)]">
+        {label}
+      </label>
+      <span className="relative">
+        <input
+          {...props}
+          id={id}
+          type={visible ? "text" : "password"}
+          className="w-full rounded-xl border border-[var(--line)] bg-[var(--cream)] py-3 pe-12 ps-3.5 outline-none transition focus:border-[var(--teal)] focus:bg-white"
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? hideLabel : showLabel}
+          aria-pressed={visible}
+          className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-xl text-[var(--muted)] hover:text-[var(--ink)]"
+        >
+          {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+        </button>
+      </span>
+      {hint ? <span className="text-xs text-[var(--muted)]">{hint}</span> : null}
+    </div>
   );
 }

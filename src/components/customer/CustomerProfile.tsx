@@ -33,7 +33,7 @@ export function CustomerProfile() {
     e.preventDefault();
     setBusy(true);
     try {
-      await saveProfile({ name: name.trim(), email: mail.trim(), city: town.trim() });
+      await saveProfile({ name: name.trim(), city: town.trim() });
       toast.success(t("saved"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("saveFailed"));
@@ -64,8 +64,9 @@ export function CustomerProfile() {
             name="email"
             type="email"
             value={mail}
-            onChange={(e) => setMail(e.target.value)}
-            hint={t("emailHint")}
+            readOnly
+            disabled
+            hint={t("emailLocked")}
           />
           <AuthField label={t("city")} name="city" value={town} onChange={(e) => setTown(e.target.value)} />
           <p className="text-xs text-[var(--muted)]">

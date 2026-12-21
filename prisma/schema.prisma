@@ -24,8 +24,11 @@ model User {
   emailOffers       Boolean   @default(false)
   /// Bumped by "sign out everywhere"; sessions carrying an older value are refused.
   sessionVersion    Int       @default(0)
-  /// Admins sign in with a password (scrypt hash); customers and sellers use email codes
+  /// scrypt hash. Everyone signs in with a password; accounts made before passwords
+  /// existed have none until they use "Forgot password".
   passwordHash      String?
+  /// Ask for an emailed code after the password at sign-in
+  twoFactorEnabled  Boolean   @default(false)
   failedLogins      Int       @default(0)
   lockedUntil       DateTime?
   /// Customer wallet balance in PKR; changed only together with a WalletTransaction row.
@@ -63,6 +66,38 @@ model User {
   coinTxns        CoinTransaction[]
   rewardGrants    RewardGrant[]
   coinWithdrawals CoinWithdrawal[]
+  sessions        UserSession[]
+  passwordResets  PasswordReset[]
+}
+
+/// One signed-in browser or device ("Active devices"). Revoking it signs that device out.
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String    @default("")
+  ip         String    @default("")
+  /// "Remember me" was ticked: 30 days instead of until the browser closes
+  remember   Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([userId, revokedAt])
+}
+
+/// "Forgot password" link. Only a SHA-256 of the token is stored; it works once.
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model OtpChallenge {
@@ -77,6 +112,10 @@ model OtpChallenge {
   consumed  Boolean  @default(false)
   /// Wrong codes entered; the code stops working after 5
   attempts  Int      @default(0)
+  /// purpose "register": the password chosen on the sign-up form, set on the account once the email is confirmed
+  passwordHash String?
+  /// purpose "2fa": keep the session for 30 days once the code is entered
+  remember  Boolean  @default(false)
   createdAt DateTime @default(now())
   userId    String?
   user      User?    @relation(fields: [userId], references: [id])

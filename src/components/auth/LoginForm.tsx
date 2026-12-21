@@ -1,97 +1,125 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toaster";
+import { ACCOUNT_HOME, parseAccountType, type AccountType } from "@/lib/account-types";
 import { AuthShell } from "./AuthShell";
-import { AuthButton, AuthField } from "./AuthField";
+import { AuthButton, AuthField, PasswordField } from "./AuthField";
+import { AccountTypeTabs } from "./AccountTypeTabs";
 
 export function LoginForm() {
   const t = useTranslations("Auth");
-  const { startLogin, user, ready } = useAuth();
+  const { signIn, user, ready } = useAuth();
   const router = useRouter();
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const search = useSearchParams();
   const toast = useToast();
+  const [type, setType] = useState<AccountType>(() => parseAccountType(search.get("as")));
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  function fail(message: string) {
-    setError(message);
-    toast.error(message);
-  }
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
-    if (ready && user) router.replace("/account");
-  }, [ready, user, router]);
+    // Already signed in (and not because of this form): open the chosen panel.
+    if (ready && user && !done) router.replace(ACCOUNT_HOME[type]);
+    // Only on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const cleaned = phone.replace(/\s/g, "");
-    if (cleaned.length < 10) {
-      fail(t("errorPhone"));
+    if (login.trim().length < 3) {
+      setError(t("errorLogin"));
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      fail(t("errorEmail"));
+    if (!password) {
+      setError(t("errorPasswordEmpty"));
       return;
     }
     setError("");
     setBusy(true);
-    try {
-      await startLogin({ phone: cleaned, email: email.trim() });
+    const next = ACCOUNT_HOME[type];
+    const result = await signIn({ login, password, remember, next });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      toast.error(result.error);
+      return;
+    }
+    setDone(true);
+    if ("twoFactor" in result) {
       toast.success(t("otpSent"), t("otpSentDetail"));
       router.push("/auth/verify");
-    } catch (err) {
-      // Show the server's reason (e.g. suspended, not an admin) when it sent one.
-      const message = err instanceof Error ? err.message : "";
-      fail(message && !message.includes(" failed (") ? message : t("errorOtpSend"));
-    } finally {
-      setBusy(false);
+      return;
     }
+    toast.success(t("signedIn"));
+    // Admins who used this page by mistake still land in the admin panel.
+    router.push(result.user.role === "admin" ? "/admin" : next);
   }
 
   return (
     <AuthShell title={t("loginTitle")} subtitle={t("loginSide")}>
-      <form className="grid gap-4" onSubmit={onSubmit}>
+      <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+        <AccountTypeTabs value={type} onChange={setType} />
         <AuthField
-          label={t("phone")}
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="03XXXXXXXXX"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          hint={t("phoneHint")}
+          label={t("loginId")}
+          name="login"
+          autoComplete="username"
+          placeholder={t("loginIdPlaceholder")}
+          value={login}
+          onChange={(e) => setLogin(e.target.value)}
+          hint={t("loginIdHint")}
           required
         />
-        <AuthField
-          label={t("email")}
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          hint={t("emailOtpHint")}
+        <PasswordField
+          label={t("password")}
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          showLabel={t("showPassword")}
+          hideLabel={t("hidePassword")}
           required
         />
-        {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <label className="inline-flex items-center gap-2 text-[var(--ink)]">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="h-4 w-4 accent-[var(--teal)]"
+            />
+            {t("rememberMe")}
+          </label>
+          <Link href="/auth/forgot" className="font-medium text-[var(--teal)] hover:underline">
+            {t("forgot")}
+          </Link>
+        </div>
+        {error ? (
+          <p role="alert" className="text-sm text-[var(--sale)]">
+            {error}
+          </p>
+        ) : null}
         <AuthButton type="submit" busy={busy}>
-          {busy ? t("loading") : t("continueOtp")}
+          {busy ? t("loading") : t("signInCta")}
         </AuthButton>
       </form>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <Link href="/auth/forgot" className="font-medium text-[var(--teal)] hover:underline">
-          {t("forgot")}
-        </Link>
-        <Link href="/auth/register" className="font-medium text-[var(--ink)] hover:underline">
+      <p className="mt-4 text-sm text-[var(--muted)]">
+        {t("noAccount")}{" "}
+        <Link
+          href={type === "customer" ? "/auth/register" : `/auth/register?as=${type}`}
+          className="font-semibold text-[var(--teal)] hover:underline"
+        >
           {t("toRegister")}
         </Link>
-      </div>
+      </p>
+      <p className="mt-2 text-xs text-[var(--muted)]">{t("oldAccountNote")}</p>
     </AuthShell>
   );
 }

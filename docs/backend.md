@@ -21,8 +21,13 @@ Health check: `GET /api/health`
 ## API surface
 | Route | Purpose |
 | --- | --- |
-| `POST /api/auth/request-otp` | Create OTP challenge |
-| `POST /api/auth/verify-otp` | Verify + set session cookie |
+| `POST /api/auth/register` | Start sign-up (name, mobile, email, password); emails a code |
+| `POST /api/auth/verify-otp` | Confirm a sign-up or two-step code, then set the session cookie |
+| `POST /api/auth/resend-code` | Send a fresh code for the pending sign-up or two-step sign-in |
+| `POST /api/auth/login` | Mobile or email + password (non-admins) |
+| `POST /api/auth/forgot` | Email a one-time password reset link |
+| `GET/POST /api/auth/reset` | Check a reset link / set the new password |
+| `GET/POST /api/account/security` | Password, mobile, email, two-step sign-in, devices, sign-in history |
 | `GET /api/auth/me` | Current user |
 | `POST /api/auth/logout` | Clear session |
 | `GET /api/products` | Catalog (`mode`, `category`, `q`, `sellerOnly=1`) |

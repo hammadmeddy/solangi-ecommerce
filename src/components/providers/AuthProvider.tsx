@@ -9,37 +9,42 @@ import {
   useState,
 } from "react";
 import type { AuthRole, AuthUser } from "@/lib/auth";
-import { AUTH_STORAGE_KEY, REFERRAL_KEY } from "@/lib/auth";
+import { AUTH_STORAGE_KEY } from "@/lib/auth";
 import { apiGet, apiPost } from "@/lib/api-client";
 
-type PendingVerify = {
+/** A sign-up or two-step sign-in waiting for the emailed code. */
+export type PendingVerify = {
   phone: string;
-  email: string;
-  name: string;
-  role: AuthRole;
-  mode: "login" | "register" | "admin";
+  mode: "register" | "2fa";
   emailMasked?: string;
   demoHint?: string;
+  /** Where to go once signed in (from the account-type tabs). */
+  next?: string;
 };
+
+type Result = { ok: true; user: AuthUser } | { ok: false; error: string };
 
 type AuthContextValue = {
   user: AuthUser | null;
   pending: PendingVerify | null;
   ready: boolean;
   backend: boolean;
-  startLogin: (input: { phone: string; email: string }) => Promise<void>;
-  startRegister: (input: {
+  /** Mobile/email + password. `twoFactor` means a code was emailed and the verify page takes over. */
+  signIn: (input: {
+    login: string;
+    password: string;
+    remember: boolean;
+    next?: string;
+  }) => Promise<Result | { ok: true; twoFactor: true }>;
+  register: (input: {
     name: string;
     phone: string;
     email: string;
-    role: AuthRole;
-  }) => Promise<void>;
-  startAdminLogin: (input: {
-    name: string;
-    phone: string;
-    email: string;
-  }) => Promise<void>;
-  completeVerify: (otp: string) => Promise<{ ok: boolean; error?: string; role?: AuthRole }>;
+    password: string;
+    next?: string;
+  }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  completeVerify: (otp: string) => Promise<Result>;
+  resendCode: () => Promise<{ ok: true } | { ok: false; error: string }>;
   /** Use a user returned by a password sign-in (admins). */
   adoptUser: (user: AuthUser) => void;
   updateUser: (patch: Partial<AuthUser>) => void;
@@ -49,29 +54,59 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const PENDING_KEY = "solangi-auth-pending";
+
+function errorText(err: unknown) {
+  return err instanceof Error && err.message ? err.message : "Something went wrong. Please try again.";
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [pending, setPending] = useState<PendingVerify | null>(null);
+  const [pending, setPendingState] = useState<PendingVerify | null>(null);
   const [ready, setReady] = useState(false);
   const [backend, setBackend] = useState(false);
 
+  // The verify step survives a refresh (no secrets are kept: just the phone and where the code went).
+  const setPending = useCallback((next: PendingVerify | null) => {
+    setPendingState(next);
+    try {
+      if (next) sessionStorage.setItem(PENDING_KEY, JSON.stringify(next));
+      else sessionStorage.removeItem(PENDING_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
+    try {
+      const raw = sessionStorage.getItem(PENDING_KEY);
+      if (raw) setPendingState(JSON.parse(raw) as PendingVerify);
+    } catch {
+      /* ignore */
+    }
     (async () => {
       try {
         const health = await apiGet<{ ok: boolean }>("/api/health");
         if (!cancelled) setBackend(Boolean(health.ok));
         const me = await apiGet<{ user: AuthUser | null }>("/api/auth/me");
-        if (!cancelled && me.user) {
-          setUser(me.user);
-          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(me.user));
-          setReady(true);
-          return;
+        if (cancelled) return;
+        // The server is the source of truth: no session there means signed out here,
+        // even if this browser still remembers an older sign-in.
+        setUser(me.user);
+        try {
+          if (me.user) localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(me.user));
+          else localStorage.removeItem(AUTH_STORAGE_KEY);
+        } catch {
+          /* ignore */
         }
+        setReady(true);
+        return;
       } catch {
         if (!cancelled) setBackend(false);
       }
 
+      // Server unreachable: show the last known user so the page isn't blank.
       try {
         const raw = localStorage.getItem(AUTH_STORAGE_KEY);
         if (raw && !cancelled) setUser(JSON.parse(raw) as AuthUser);
@@ -95,109 +130,88 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const requestOtp = useCallback(async (input: PendingVerify) => {
-    setPending(input);
-    try {
-      const res = await apiPost<{
-        emailMasked?: string;
-        hint?: string;
-        delivery?: string;
-      }>("/api/auth/request-otp", {
-        phone: input.phone,
-        email: input.email,
-        name: input.name,
-        role: input.role,
-        purpose: input.mode,
-      });
-      setBackend(true);
-      setPending({
-        ...input,
-        emailMasked: res.emailMasked,
-        demoHint: res.hint,
-      });
-    } catch (err) {
-      setBackend(false);
-      throw err;
-    }
-  }, []);
-
-  const startLogin = useCallback(
-    async (input: { phone: string; email: string }) => {
-      await requestOtp({
-        phone: input.phone.trim(),
-        email: input.email.trim().toLowerCase(),
-        name: "Solangi Member",
-        role: "customer",
-        mode: "login",
-      });
-    },
-    [requestOtp],
-  );
-
-  const startRegister = useCallback(
-    async (input: {
-      name: string;
-      phone: string;
-      email: string;
-      role: AuthRole;
-    }) => {
-      await requestOtp({
-        phone: input.phone.trim(),
-        email: input.email.trim().toLowerCase(),
-        name: input.name.trim() || "Solangi Member",
-        // "seller" here only means "take me to the seller application".
-        role: input.role === "admin" ? "customer" : input.role,
-        mode: "register",
-      });
-    },
-    [requestOtp],
-  );
-
-  const startAdminLogin = useCallback(
-    async (input: { name: string; phone: string; email: string }) => {
-      await requestOtp({
-        phone: input.phone.trim(),
-        email: input.email.trim().toLowerCase(),
-        name: input.name.trim() || "Solangi Admin",
-        role: "admin",
-        mode: "admin",
-      });
-    },
-    [requestOtp],
-  );
-
-  const completeVerify = useCallback(
-    async (otp: string) => {
-      if (!pending) return { ok: false, error: "missing" };
-      const code = otp.replace(/\s/g, "");
-      if (!/^\d{6}$/.test(code)) return { ok: false, error: "format" };
-
+  const signIn = useCallback<AuthContextValue["signIn"]>(
+    async ({ login, password, remember, next }) => {
       try {
-        let referralCode: string | undefined;
-        try {
-          referralCode = localStorage.getItem(REFERRAL_KEY) || undefined;
-        } catch {
-          /* ignore */
+        const res = await apiPost<
+          | { user: AuthUser }
+          | { twoFactor: true; phone: string; emailMasked: string; hint?: string }
+        >("/api/auth/login", { login: login.trim(), password, remember });
+        setBackend(true);
+        if ("twoFactor" in res) {
+          setPending({ phone: res.phone, mode: "2fa", emailMasked: res.emailMasked, demoHint: res.hint, next });
+          return { ok: true, twoFactor: true };
         }
+        persistLocal(res.user);
+        return { ok: true, user: res.user };
+      } catch (err) {
+        return { ok: false, error: errorText(err) };
+      }
+    },
+    [persistLocal, setPending],
+  );
+
+  const register = useCallback<AuthContextValue["register"]>(
+    async ({ name, phone, email, password, next }) => {
+      try {
+        const res = await apiPost<{ phone: string; emailMasked: string; hint?: string }>("/api/auth/register", {
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          password,
+        });
+        setBackend(true);
+        setPending({ phone: res.phone, mode: "register", emailMasked: res.emailMasked, demoHint: res.hint, next });
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: errorText(err) };
+      }
+    },
+    [setPending],
+  );
+
+  const completeVerify = useCallback<AuthContextValue["completeVerify"]>(
+    async (otp) => {
+      if (!pending) return { ok: false, error: "Start again" };
+      const code = otp.replace(/\s/g, "");
+      if (!/^\d{6}$/.test(code)) return { ok: false, error: "Enter the 6-digit code" };
+      try {
         const res = await apiPost<{ user: AuthUser }>("/api/auth/verify-otp", {
           phone: pending.phone,
           code,
-          ...(referralCode ? { referralCode } : {}),
+          purpose: pending.mode,
         });
-        try {
-          localStorage.removeItem(REFERRAL_KEY);
-        } catch {
-          /* ignore */
-        }
         persistLocal(res.user);
         setPending(null);
         setBackend(true);
-        return { ok: true, role: res.user.role };
-      } catch {
-        return { ok: false, error: "invalid" };
+        return { ok: true, user: res.user };
+      } catch (err) {
+        return { ok: false, error: errorText(err) };
       }
     },
-    [pending, persistLocal],
+    [pending, persistLocal, setPending],
+  );
+
+  const resendCode = useCallback<AuthContextValue["resendCode"]>(async () => {
+    if (!pending) return { ok: false, error: "Start again" };
+    try {
+      const res = await apiPost<{ emailMasked: string; hint?: string }>("/api/auth/resend-code", {
+        phone: pending.phone,
+        purpose: pending.mode,
+      });
+      setPending({ ...pending, emailMasked: res.emailMasked, demoHint: res.hint });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: errorText(err) };
+    }
+  }, [pending, setPending]);
+
+  const adoptUser = useCallback(
+    (next: AuthUser) => {
+      persistLocal(next);
+      setBackend(true);
+    },
+    [persistLocal],
   );
 
   const updateUser = useCallback((patch: Partial<AuthUser>) => {
@@ -213,14 +227,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const adoptUser = useCallback(
-    (next: AuthUser) => {
-      persistLocal(next);
-      setBackend(true);
-    },
-    [persistLocal],
-  );
-
   const signOut = useCallback(async () => {
     try {
       await apiPost("/api/auth/logout", {});
@@ -229,9 +235,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     persistLocal(null);
     setPending(null);
-  }, [persistLocal]);
+  }, [persistLocal, setPending]);
 
-  const clearPending = useCallback(() => setPending(null), []);
+  const clearPending = useCallback(() => setPending(null), [setPending]);
 
   const value = useMemo(
     () => ({
@@ -239,29 +245,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pending,
       ready,
       backend,
-      startLogin,
-      startRegister,
-      startAdminLogin,
-      adoptUser,
+      signIn,
+      register,
       completeVerify,
+      resendCode,
+      adoptUser,
       updateUser,
       signOut,
       clearPending,
     }),
-    [
-      user,
-      pending,
-      ready,
-      backend,
-      startLogin,
-      startRegister,
-      startAdminLogin,
-      adoptUser,
-      completeVerify,
-      updateUser,
-      signOut,
-      clearPending,
-    ],
+    [user, pending, ready, backend, signIn, register, completeVerify, resendCode, adoptUser, updateUser, signOut, clearPending],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -272,3 +265,5 @@ export function useAuth() {
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }
+
+export type { AuthRole };

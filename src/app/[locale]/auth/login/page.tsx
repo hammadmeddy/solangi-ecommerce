@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { setRequestLocale } from "next-intl/server";
 import { LoginForm } from "@/components/auth/LoginForm";
 
@@ -8,5 +9,9 @@ export default async function LoginPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <LoginForm />;
+  return (
+    <Suspense fallback={<div className="wrap py-16 text-[var(--muted)]">Loading…</div>}>
+      <LoginForm />
+    </Suspense>
+  );
 }
