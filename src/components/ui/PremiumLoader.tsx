@@ -27,7 +27,7 @@ export function PremiumLoader({
         <span className="premium-loader__ring premium-loader__ring--teal" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/logo/solangi-mark.png"
+          src="/logo/solangi-mark.webp"
           alt=""
           width={Math.round(px * 0.42)}
           height={Math.round(px * 0.42)}
