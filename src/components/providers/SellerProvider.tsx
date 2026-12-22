@@ -34,6 +34,15 @@ export type ApplicationInput = {
   primaryType: SellerTypeId;
 };
 
+export type OrderActionBody = {
+  action: string;
+  lineIds?: string[];
+  note?: string;
+  courier?: string;
+  trackingNumber?: string;
+  parcel?: string;
+};
+
 type SellerContextValue = {
   ready: boolean;
   /** Set for customers who applied (or were rejected / suspended) */
@@ -47,11 +56,8 @@ type SellerContextValue = {
   setListingVisible: (id: string, visible: boolean) => Promise<void>;
   removeListing: (id: string) => Promise<void>;
   orders: SellerOrder[];
-  advanceOrder: (
-    orderId: string,
-    status: "packed" | "shipped",
-    tracking?: { courier: string; trackingNumber: string },
-  ) => Promise<void>;
+  orderAction: (orderId: string, body: OrderActionBody) => Promise<void>;
+  bulkOrders: (action: "accept" | "pack" | "ready", ids: string[]) => Promise<{ id: string; error: string }[]>;
   earnings: SellerEarnings | null;
   refresh: () => Promise<void>;
 };
@@ -160,17 +166,16 @@ export function SellerProvider({ children }: { children: React.ReactNode }) {
     setListings((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const advanceOrder = useCallback(async (
-    orderId: string,
-    status: "packed" | "shipped",
-    tracking?: { courier: string; trackingNumber: string },
-  ) => {
-    const res = await apiSend<{ order: SellerOrder }>(
-      "PATCH",
-      `/api/seller/orders/${encodeURIComponent(orderId)}`,
-      { status, ...(tracking ?? {}) },
-    );
+  const orderAction = useCallback(async (orderId: string, body: OrderActionBody) => {
+    const res = await apiSend<{ order: SellerOrder }>("PATCH", `/api/seller/orders/${encodeURIComponent(orderId)}`, body);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+  }, []);
+
+  const bulkOrders = useCallback(async (action: "accept" | "pack" | "ready", ids: string[]) => {
+    const res = await apiSend<{ orders: SellerOrder[]; problems: { id: string; error: string }[] }>("POST", "/api/seller/orders", { action, ids });
+    const done = new Map(res.orders.map((o) => [o.id, o]));
+    setOrders((prev) => prev.map((o) => done.get(o.id) ?? o));
+    return res.problems;
   }, []);
 
   const value = useMemo(
@@ -185,11 +190,12 @@ export function SellerProvider({ children }: { children: React.ReactNode }) {
       setListingVisible,
       removeListing,
       orders,
-      advanceOrder,
+      orderAction,
+      bulkOrders,
       earnings,
       refresh: load,
     }),
-    [ready, application, apply, store, saveStore, listings, saveListing, setListingVisible, removeListing, orders, advanceOrder, earnings, load],
+    [ready, application, apply, store, saveStore, listings, saveListing, setListingVisible, removeListing, orders, orderAction, bulkOrders, earnings, load],
   );
 
   return <SellerContext.Provider value={value}>{children}</SellerContext.Provider>;

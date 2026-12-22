@@ -46,32 +46,37 @@ model User {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  otps            OtpChallenge[]
-  orders          Order[]
-  listings        Product[]           @relation("SellerProducts")
-  store           SellerStore?
-  cartItems       CartItem[]
-  reviews         Review[]
-  addresses       Address[]
-  wishlist        WishlistItem[]
-  sales           OrderItem[]         @relation("SellerSales")
-  payouts         Payout[]
-  notifications   Notification[]
-  returnRequests  ReturnRequest[]
-  tickets         SupportTicket[]
-  ticketMessages  TicketMessage[]
-  activity        ActivityLog[]
-  walletTxns      WalletTransaction[] @relation("WalletOwner")
-  withdrawals     WithdrawalRequest[]
-  coinTxns        CoinTransaction[]
-  rewardGrants    RewardGrant[]
-  coinWithdrawals CoinWithdrawal[]
-  sessions        UserSession[]
-  passwordResets  PasswordReset[]
-  sellerTypes     SellerType[]
-  sellerModels    SellerModel[]
-  sellerDocuments SellerDocument[]
-  sellerHistory   SellerHistory[]
+  otps              OtpChallenge[]
+  orders            Order[]
+  listings          Product[]           @relation("SellerProducts")
+  store             SellerStore?
+  cartItems         CartItem[]
+  reviews           Review[]
+  addresses         Address[]
+  wishlist          WishlistItem[]
+  sales             OrderItem[]         @relation("SellerSales")
+  payouts           Payout[]
+  notifications     Notification[]
+  returnRequests    ReturnRequest[]
+  tickets           SupportTicket[]
+  ticketMessages    TicketMessage[]
+  activity          ActivityLog[]
+  walletTxns        WalletTransaction[] @relation("WalletOwner")
+  withdrawals       WithdrawalRequest[]
+  coinTxns          CoinTransaction[]
+  rewardGrants      RewardGrant[]
+  coinWithdrawals   CoinWithdrawal[]
+  sessions          UserSession[]
+  passwordResets    PasswordReset[]
+  sellerTypes       SellerType[]
+  sellerModels      SellerModel[]
+  sellerDocuments   SellerDocument[]
+  sellerHistory     SellerHistory[]
+  payoutAccounts    PayoutAccount[]
+  sellerAdjustments SellerAdjustment[]
+  sellerRankGrants  SellerRankGrant[]
+  campaigns         SellerCampaign[]
+  returnResponses   ReturnResponse[]
 }
 
 /// One signed-in browser or device ("Active devices"). Revoking it signs that device out.
@@ -105,24 +110,24 @@ model PasswordReset {
 }
 
 model OtpChallenge {
-  id        String   @id @default(cuid())
-  phone     String
-  email     String?
-  code      String
-  name      String?
-  role      String   @default("customer")
-  purpose   String   @default("login")
-  expiresAt DateTime
-  consumed  Boolean  @default(false)
+  id           String   @id @default(cuid())
+  phone        String
+  email        String?
+  code         String
+  name         String?
+  role         String   @default("customer")
+  purpose      String   @default("login")
+  expiresAt    DateTime
+  consumed     Boolean  @default(false)
   /// Wrong codes entered; the code stops working after 5
-  attempts  Int      @default(0)
+  attempts     Int      @default(0)
   /// purpose "register": the password chosen on the sign-up form, set on the account once the email is confirmed
   passwordHash String?
   /// purpose "2fa": keep the session for 30 days once the code is entered
-  remember  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id])
+  remember     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id])
 
   @@index([phone, consumed])
 }
@@ -140,20 +145,20 @@ model Category {
 }
 
 model Product {
-  id            String      @id
+  id            String         @id
   name          String
   categoryId    String
-  category      Category    @relation(fields: [categoryId], references: [id])
+  category      Category       @relation(fields: [categoryId], references: [id])
   pricePkr      Int
   oldPricePkr   Int?
   discountLabel String?
-  rating        Int         @default(4)
+  rating        Int            @default(4)
   description   String
   sellerName    String
-  stockLabel    String      @default("In stock")
-  stock         Int         @default(20)
+  stockLabel    String         @default("In stock")
+  stock         Int            @default(20)
   /// retail | wholesale | used | services
-  mode          String      @default("retail")
+  mode          String         @default("retail")
   minQty        Int?
   /// Most a customer can buy in one order (null = only stock limits it)
   maxQty        Int?
@@ -162,7 +167,7 @@ model Product {
   imageUrl      String?
   /// pending | active | rejected | draft | out | inactive (hidden by the seller) |
   /// suspended (by the admin) | paused (its marketplace model is not active)
-  status        String      @default("active")
+  status        String         @default("active")
   reviewNote    String?
   /// Marketplace model of a seller's listing: c2c | c2b | b2c | b2b | d2c (null = Solangi's own product)
   model         String?
@@ -172,19 +177,19 @@ model Product {
   saleStartsAt  DateTime?
   saleEndsAt    DateTime?
   /// JSON [{minQty, pricePkr}]: cheaper unit prices for larger quantities
-  priceTiers    String?     @db.Text
+  priceTiers    String?        @db.Text
   /// JSON array of photo URLs in order; the first one is also imageUrl
-  images        String?     @db.Text
+  images        String?        @db.Text
   /// JSON ListingDetails: brand, specs, video, delivery and service information
-  details       String?     @db.Text
+  details       String?        @db.Text
   /// Alert the seller when stock falls to this number
   lowStockAt    Int?
-  views         Int         @default(0)
+  views         Int            @default(0)
   offers        ProductOffer[]
   sellerId      String?
-  seller        User?       @relation("SellerProducts", fields: [sellerId], references: [id])
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  seller        User?          @relation("SellerProducts", fields: [sellerId], references: [id])
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   orderItems    OrderItem[]
   cartItems     CartItem[]
   reviews       Review[]
@@ -328,6 +333,22 @@ model SellerStore {
   rejectionReason String?
   appliedAt       DateTime  @default(now())
   reviewedAt      DateTime?
+  /// Bumped (and so locked) before money is reserved, so two withdrawals can't use the same balance
+  payoutSeq       Int       @default(0)
+  /// Orders are paused while true (until vacationUntil, when set)
+  vacation        Boolean   @default(false)
+  vacationNote    String    @default("")
+  vacationUntil   DateTime?
+  showCity        Boolean   @default(true)
+  showPhone       Boolean   @default(false)
+  /// JSON SellerPrefs: which emails and screens the seller wants
+  prefs           String?   @db.Text
+  /// Highest seller rank reached (0 = none yet)
+  sellerRank      Int       @default(0)
+  /// No new ranks while true (set by the admin)
+  rankFrozen      Boolean   @default(false)
+  /// Admin correction added to the sales that count toward rank
+  rankAdjustPkr   Int       @default(0)
 
   @@index([status])
 }
@@ -362,69 +383,115 @@ model Order {
   items           OrderItem[]
   returns         ReturnRequest[]
   tickets         SupportTicket[]
+  /// What the customer asked for at checkout
+  customerNote    String          @default("")
+  /// Customer's cancellation request once the order is accepted: "" | requested | declined
+  cancelRequest   String          @default("")
+  cancelNote      String          @default("")
+  events          OrderEvent[]
 
   @@index([couponCode, userId])
 }
 
 model OrderItem {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   orderId        String
-  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId      String?
-  product        Product? @relation(fields: [productId], references: [id])
+  product        Product?  @relation(fields: [productId], references: [id])
   name           String
   qty            Int
   pricePkr       Int
   sellerId       String?
-  seller         User?    @relation("SellerSales", fields: [sellerId], references: [id])
-  commissionPkr  Int      @default(0)
+  seller         User?     @relation("SellerSales", fields: [sellerId], references: [id])
+  commissionPkr  Int       @default(0)
   /// Marketplace model this line was sold under (null = Solangi's own product or an older order)
   model          String?
   /// placed | packed | shipped | delivered | cancelled
-  itemStatus     String   @default("placed")
+  itemStatus     String    @default("placed")
   courier        String?
   trackingNumber String?
+  /// When the seller accepted the order
+  acceptedAt     DateTime?
+  /// Finer step inside itemStatus: "" | hold | ready | in_transit | out_for_delivery | failed
+  stage          String    @default("")
+  /// Parcels, weight and size, as the seller typed it
+  parcel         String    @default("")
+  /// Seller-funded coupon money taken off this line
+  sellerOffPkr   Int       @default(0)
+  /// Campaign whose sale price this line was bought at, and what the seller gave up for it
+  campaignId     String?
+  campaignOffPkr Int       @default(0)
 
   @@index([sellerId, itemStatus])
 }
 
 model Payout {
-  id          String    @id @default(cuid())
-  sellerId    String
-  seller      User      @relation(fields: [sellerId], references: [id])
-  amountPkr   Int
-  periodLabel String    @default("")
-  /// pending | paid
-  status      String    @default("pending")
-  note        String    @default("")
-  paidAt      DateTime?
-  createdAt   DateTime  @default(now())
+  id            String    @id @default(cuid())
+  sellerId      String
+  seller        User      @relation(fields: [sellerId], references: [id])
+  amountPkr     Int
+  periodLabel   String    @default("")
+  /// pending | under_review | approved | processing | paid | rejected | failed | reversed
+  status        String    @default("pending")
+  note          String    @default("")
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+  /// Seller requests: W-style number shown to the seller (empty on older rows)
+  publicId      String    @default("")
+  /// admin | seller: who started it
+  source        String    @default("admin")
+  /// Taken out of amountPkr; the seller receives amountPkr - feePkr
+  feePkr        Int       @default(0)
+  method        String    @default("")
+  accountTitle  String    @default("")
+  accountNumber String    @default("")
+  bankName      String    @default("")
+  paidRef       String    @default("")
+  reason        String    @default("")
+  decidedAt     DateTime?
 
   @@index([sellerId, status])
 }
 
 model SiteSetting {
-  id                   String  @id @default("solo")
-  announcement         String  @default("")
-  heroRetail           String?
-  heroFlash            String?
-  heroModes            String?
-  defaultCommissionPct Int     @default(10)
-  returnWindowDays     Int     @default(7)
-  minWithdrawalPkr     Int     @default(500)
+  id                     String  @id @default("solo")
+  announcement           String  @default("")
+  heroRetail             String?
+  heroFlash              String?
+  heroModes              String?
+  defaultCommissionPct   Int     @default(10)
+  returnWindowDays       Int     @default(7)
+  minWithdrawalPkr       Int     @default(500)
   /// Share of Solangi's commission on a delivered order that goes to the buyer as coins
-  coinSharePct         Int     @default(20)
+  coinSharePct           Int     @default(20)
   /// Unused since coin value moved to paisa (kept so the column isn't dropped on deploy)
-  coinValuePkr         Int     @default(1)
+  coinValuePkr           Int     @default(1)
   /// Value of one SBI Coin in paisa (50 = Rs 0.50). Also turns the commission share into coins.
-  coinValuePaisa       Int     @default(50)
+  coinValuePaisa         Int     @default(50)
   /// Most of an order total (after coupons) that coins may pay
-  coinMaxRedeemPct     Int     @default(50)
+  coinMaxRedeemPct       Int     @default(50)
   /// Coins for the referrer / the new customer when the new customer's first order is delivered
-  referrerCoins        Int     @default(100)
-  refereeCoins         Int     @default(50)
+  referrerCoins          Int     @default(100)
+  refereeCoins           Int     @default(50)
   /// Fewest SBI Coins a customer can cash out
-  minCoinWithdrawal    Int     @default(1000)
+  minCoinWithdrawal      Int     @default(1000)
+  /// Hours a seller has to accept a new order before it shows as overdue
+  acceptHours            Int     @default(24)
+  sellerMinWithdrawalPkr Int     @default(500)
+  /// 0 = no limit
+  sellerMaxWithdrawalPkr Int     @default(0)
+  sellerWithdrawalFeePkr Int     @default(0)
+  /// Ways sellers can be paid
+  sellerPayoutMethods    String  @default("jazzcash,easypaisa,bank")
+  /// Costs taken off commission income before the 10% seller reward budget is worked out
+  sellerCostsPkr         Int     @default(0)
+  sellerRewardPct        Int     @default(10)
+  /// Parts of the seller panel that are switched on
+  sellerFeatures         String  @default("coupons,campaigns,vacation,withdrawals")
+  /// Off = no emails except security ones and sign-in codes
+  notifyByEmail          Boolean @default(true)
+  supportHours           String  @default("")
 }
 
 model Address {
@@ -512,80 +579,93 @@ model Notification {
 }
 
 model ReturnRequest {
-  id           String   @id @default(cuid())
+  id           String           @id @default(cuid())
   orderId      String
-  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order        Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
   userId       String
-  user         User     @relation(fields: [userId], references: [id])
+  user         User             @relation(fields: [userId], references: [id])
   /// damaged | wrong_item | not_as_described | changed_mind | other
   reason       String
-  details      String   @db.Text
-  imageUrl     String?  @db.Text
-  /// requested | approved | rejected | refunded
-  status       String   @default("requested")
-  refundPkr    Int      @default(0)
+  details      String           @db.Text
+  imageUrl     String?          @db.Text
+  /// requested | approved | rejected | refunded | replaced
+  status       String           @default("requested")
+  refundPkr    Int              @default(0)
   /// manual (paid by hand) | wallet (credited to the customer\'s wallet)
-  refundMethod String   @default("manual")
-  adminNote    String   @default("")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  refundMethod String           @default("manual")
+  adminNote    String           @default("")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  /// refund | replacement
+  wants        String           @default("refund")
+  responses    ReturnResponse[]
 
   @@index([status])
   @@index([userId])
 }
 
 model SupportTicket {
-  id        String          @id @default(cuid())
-  publicId  String          @unique
-  userId    String
-  user      User            @relation(fields: [userId], references: [id])
-  orderId   String?
-  order     Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  id           String          @id @default(cuid())
+  publicId     String          @unique
+  userId       String
+  user         User            @relation(fields: [userId], references: [id])
+  orderId      String?
+  order        Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
   /// order | payment | product | account | complaint | other
-  category  String          @default("other")
-  subject   String
-  /// open | answered | closed
-  status    String          @default("open")
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  messages  TicketMessage[]
+  category     String          @default("other")
+  subject      String
+  /// open | in_progress | answered (waiting for the customer or seller) | resolved | closed
+  status       String          @default("open")
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  messages     TicketMessage[]
+  /// low | medium | high | urgent
+  priority     String          @default("medium")
+  assigneeId   String?
+  firstReplyAt DateTime?
+  resolvedAt   DateTime?
 
   @@index([status])
   @@index([userId])
 }
 
 model TicketMessage {
-  id        String        @id @default(cuid())
-  ticketId  String
-  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  authorId  String
-  author    User          @relation(fields: [authorId], references: [id])
-  fromStaff Boolean       @default(false)
-  body      String        @db.Text
-  createdAt DateTime      @default(now())
+  id            String        @id @default(cuid())
+  ticketId      String
+  ticket        SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId      String
+  author        User          @relation(fields: [authorId], references: [id])
+  fromStaff     Boolean       @default(false)
+  body          String        @db.Text
+  createdAt     DateTime      @default(now())
+  attachmentUrl String?
 
   @@index([ticketId])
 }
 
 model Coupon {
-  id             String    @id @default(cuid())
-  code           String    @unique
+  id              String    @id @default(cuid())
+  code            String    @unique
   /// percent | fixed
-  kind           String    @default("percent")
-  value          Int
-  minOrderPkr    Int       @default(0)
-  maxDiscountPkr Int?
-  startsAt       DateTime?
-  expiresAt      DateTime?
+  kind            String    @default("percent")
+  value           Int
+  minOrderPkr     Int       @default(0)
+  maxDiscountPkr  Int?
+  startsAt        DateTime?
+  expiresAt       DateTime?
   /// Total uses across all customers; null = unlimited
-  usageLimit     Int?
-  perUserLimit   Int       @default(1)
-  usedCount      Int       @default(0)
-  active         Boolean   @default(true)
+  usageLimit      Int?
+  perUserLimit    Int       @default(1)
+  usedCount       Int       @default(0)
+  active          Boolean   @default(true)
   /// Listed to signed-in customers under "My coupons" and at checkout
-  showToCustomers Boolean  @default(false)
-  description    String    @default("")
-  createdAt      DateTime  @default(now())
+  showToCustomers Boolean   @default(false)
+  description     String    @default("")
+  createdAt       DateTime  @default(now())
+  /// A seller's own coupon: only for their products, and they pay for it (null = Solangi's)
+  sellerId        String?
+  /// Switched off by the admin
+  suspended       Boolean   @default(false)
 }
 
 model ActivityLog {
@@ -754,4 +834,153 @@ model TeamMember {
   updatedAt DateTime @updatedAt
 
   @@index([active, grp, sortOrder])
+}
+
+/// Everything that happened to an order, with who did it. sellerId = only about that seller's lines.
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sellerId  String?
+  actorId   String?
+  /// customer | seller | admin | system
+  actorRole String
+  action    String
+  note      String   @default("")
+  /// Internal notes: seller and admin only
+  internal  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([sellerId, action, createdAt])
+}
+
+/// A seller's side of a return: their answer, proof and the state the goods came back in.
+model ReturnResponse {
+  id         String        @id @default(cuid())
+  returnId   String
+  request    ReturnRequest @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  sellerId   String
+  seller     User          @relation(fields: [sellerId], references: [id])
+  /// accept | dispute
+  answer     String        @default("")
+  message    String        @default("") @db.Text
+  imageUrl   String?       @db.Text
+  /// "" | resellable | damaged
+  condition  String        @default("")
+  receivedAt DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([returnId, sellerId])
+}
+
+/// Where a seller wants to be paid. Payouts keep their own copy of the details.
+model PayoutAccount {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// jazzcash | easypaisa | bank
+  method        String
+  accountTitle  String
+  accountNumber String
+  bankName      String    @default("")
+  isDefault     Boolean   @default(false)
+  /// pending | verified | rejected
+  status        String    @default("pending")
+  note          String    @default("")
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+/// Money added to or taken from a seller's balance outside of orders and payouts.
+model SellerAdjustment {
+  id          String   @id @default(cuid())
+  sellerId    String
+  seller      User     @relation(fields: [sellerId], references: [id])
+  amountPkr   Int
+  /// rank_reward | correction
+  kind        String
+  note        String   @default("")
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([sellerId, createdAt])
+}
+
+model SellerRankLevel {
+  level     Int     @id
+  name      String
+  targetPkr Int
+  rewardPkr Int     @default(0)
+  gift      String  @default("")
+  benefits  String  @default("")
+  active    Boolean @default(true)
+}
+
+/// A rank a seller reached. The reward waits for the admin and is given once per rank.
+model SellerRankGrant {
+  id          String    @id @default(cuid())
+  sellerId    String
+  seller      User      @relation(fields: [sellerId], references: [id])
+  level       Int
+  rankName    String
+  /// Sales that counted when the rank was reached
+  salesPkr    Int
+  amountPkr   Int
+  gift        String    @default("")
+  giftCostPkr Int       @default(0)
+  /// pending | approved | rejected
+  status      String    @default("pending")
+  /// "" | preparing | sent | delivered
+  giftStatus  String    @default("")
+  note        String    @default("")
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([sellerId, level])
+  @@index([status])
+}
+
+/// A seller's promotion. Discount and flash campaigns set the sale price on their products;
+/// featured and banner campaigns ask the admin for a place on the home page.
+model SellerCampaign {
+  id         String   @id @default(cuid())
+  sellerId   String
+  seller     User     @relation(fields: [sellerId], references: [id])
+  /// discount | flash | featured | banner
+  kind       String
+  name       String
+  percent    Int      @default(0)
+  /// JSON array of product ids
+  productIds String   @db.Text
+  bannerUrl  String?  @db.Text
+  startsAt   DateTime
+  endsAt     DateTime
+  /// Units that may be sold at the campaign price (null = no limit)
+  unitLimit  Int?
+  unitsSold  Int      @default(0)
+  clicks     Int      @default(0)
+  /// pending | approved | rejected | suspended | ended
+  status     String   @default("pending")
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([sellerId, createdAt])
+  @@index([status, endsAt])
+}
+
+/// Messages from Solangi to all sellers or one of them (each seller gets a notification).
+model Announcement {
+  id         String   @id @default(cuid())
+  title      String
+  body       String   @db.Text
+  /// null = every seller
+  sellerId   String?
+  recipients Int      @default(0)
+  createdAt  DateTime @default(now())
 }

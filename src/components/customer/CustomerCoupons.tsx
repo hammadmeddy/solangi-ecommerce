@@ -14,6 +14,7 @@ import { CustomerShell } from "./CustomerShell";
 export function CustomerCoupons() {
   const t = useTranslations("Coupons");
   const tc = useTranslations("Customer");
+  const to = useTranslations("Ops");
   const { format } = useCurrency();
   const toast = useToast();
   const [rows, setRows] = useState<CustomerCoupon[] | null>(null);
@@ -65,6 +66,7 @@ export function CustomerCoupons() {
                     {c.description ? <p className="text-sm">{c.description}</p> : null}
                     <p className="mt-1 text-xs text-[var(--muted)]">
                       {[
+                        c.store ? to("onlyStore", { store: c.store }) : null,
                         c.minOrderPkr ? t("minOrder", { amount: format(c.minOrderPkr) }) : null,
                         c.maxDiscountPkr ? t("upTo", { amount: format(c.maxDiscountPkr) }) : null,
                         c.expiresAt ? t("until", { date: c.expiresAt.slice(0, 10) }) : null,

@@ -7,7 +7,7 @@ import { modeLabel } from "@/lib/modes-catalog";
 import { productMode, type DemoProduct } from "@/lib/products";
 import { WishlistButton } from "./WishlistButton";
 
-export function ProductCard({ product }: { product: DemoProduct }) {
+export function ProductCard({ product, campaignId }: { product: DemoProduct; campaignId?: string }) {
   const { format } = useCurrency();
   const stars = "★".repeat(product.rating) + "☆".repeat(5 - product.rating);
   const mode = productMode(product);
@@ -15,7 +15,7 @@ export function ProductCard({ product }: { product: DemoProduct }) {
   return (
     <div className="relative h-full transition-transform duration-250 hover:-translate-y-1">
       <Link
-        href={`/product/${product.id}`}
+        href={`/product/${product.id}${campaignId ? `?c=${campaignId}` : ""}`}
         className="flex h-full flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-white/70 transition-shadow duration-250 hover:shadow-[0_18px_40px_rgba(12,36,33,0.08)]"
       >
         <div className="relative aspect-[1/1.05] border-b border-[var(--line)]">

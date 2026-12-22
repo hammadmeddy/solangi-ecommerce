@@ -9,6 +9,8 @@ import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { EmptyState, ghostBtn } from "@/components/admin/AdminBits";
 import { CustomerShell } from "./CustomerShell";
 
+const PAGE = 50;
+
 type Note = {
   id: string;
   type: string;
@@ -20,6 +22,19 @@ type Note = {
 
 export function CustomerNotifications() {
   const t = useTranslations("Customer");
+  return (
+    <CustomerShell title={t("notificationsTitle")} subtitle={t("notificationsSub")}>
+      <NotificationList />
+    </CustomerShell>
+  );
+}
+
+/** The alerts themselves, for the customer account and the seller panel. */
+export function NotificationList() {
+  const t = useTranslations("Customer");
+  const to = useTranslations("Ops");
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [more, setMore] = useState(false);
   const tm = useTranslations("Market");
   const { format } = useCurrency();
   const [rows, setRows] = useState<Note[] | null>(null);
@@ -27,12 +42,32 @@ export function CustomerNotifications() {
 
   const load = useCallback(async () => {
     try {
-      const d = await apiGet<{ notifications: Note[] }>("/api/notifications");
+      const d = await apiGet<{ notifications: Note[] }>(`/api/notifications${unreadOnly ? "?unread=1" : ""}`);
       setRows(d.notifications);
+      setMore(d.notifications.length === PAGE);
     } catch {
       setError(t("loadFailed"));
     }
-  }, [t]);
+  }, [t, unreadOnly]);
+
+  async function loadMore() {
+    const last = rows?.at(-1);
+    if (!last) return;
+    const d = await apiGet<{ notifications: Note[] }>(`/api/notifications?before=${encodeURIComponent(last.createdAt)}${unreadOnly ? "&unread=1" : ""}`).catch(() => null);
+    if (!d) return setError(t("loadFailed"));
+    setRows((cur) => [...(cur ?? []), ...d.notifications]);
+    setMore(d.notifications.length === PAGE);
+  }
+
+  async function remove(id: string) {
+    try {
+      await apiSend("DELETE", "/api/notifications", { ids: [id] });
+      setRows((cur) => cur?.filter((n) => n.id !== id) ?? cur);
+      window.dispatchEvent(new Event("solangi:notifications-read"));
+    } catch {
+      setError(t("saveFailed"));
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -58,6 +93,7 @@ export function CustomerNotifications() {
       case "order_status":
         return (
           t("notif.order_status", { order: String(d.order), status: t(`status.${status}`) }) +
+          (d.note ? ` · ${d.note}` : "") +
           (d.tracking ? ` · ${t("trackingLabel")}: ${d.tracking}` : "")
         );
       case "return_update":
@@ -101,6 +137,8 @@ export function CustomerNotifications() {
         // Types and listings carry their saved name; models a short code.
         return tm.has(key) ? tm(key, { name: String(d.name ?? ""), n: Number(d.left ?? 0) }) + (d.note ? ` · ${d.note}` : "") : String(d.name ?? n.type);
       }
+      case "announcement":
+        return `${d.title}: ${d.body}`;
       case "security":
         return d.event === "phone"
           ? t("notif.security_phone", { value: String(d.value ?? "") })
@@ -115,7 +153,11 @@ export function CustomerNotifications() {
   const unread = rows?.filter((n) => !n.read).length ?? 0;
 
   return (
-    <CustomerShell title={t("notificationsTitle")} subtitle={t("notificationsSub")}>
+    <>
+      <label className="mb-3 flex w-fit items-center gap-2 text-sm">
+        <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
+        {to("unreadOnly")}
+      </label>
       {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
       {!rows ? (
         error ? null : <PremiumLoader variant="panel" label={t("loading")} />
@@ -130,13 +172,13 @@ export function CustomerNotifications() {
           ) : null}
           <ul className="grid gap-2">
             {rows.map((n) => (
-              <li key={n.id}>
+              <li key={n.id} className="flex items-start gap-2">
                 <Link
                   href={n.link || "/account"}
                   onClick={() => {
                     if (!n.read) void markOne(n.id);
                   }}
-                  className={`flex gap-3 rounded-xl border px-4 py-3 text-sm transition hover:border-[var(--teal)] ${
+                  className={`flex min-w-0 flex-1 gap-3 rounded-xl border px-4 py-3 text-sm transition hover:border-[var(--teal)] ${
                     n.read
                       ? "border-[var(--line)] bg-white/60 text-[var(--ink-soft)]"
                       : "border-[var(--teal)] bg-[var(--teal-soft)] font-medium"
@@ -153,11 +195,19 @@ export function CustomerNotifications() {
                     </span>
                   </span>
                 </Link>
+                <button type="button" onClick={() => void remove(n.id)} aria-label={to("deleteAlert")} title={to("deleteAlert")} className="rounded-full px-2.5 py-2.5 text-[var(--muted)] hover:text-[var(--sale)]">
+                  ✕
+                </button>
               </li>
             ))}
           </ul>
+          {more ? (
+            <button type="button" className={`${ghostBtn} mt-3`} onClick={() => void loadMore()}>
+              {to("showOlder")}
+            </button>
+          ) : null}
         </>
       )}
-    </CustomerShell>
+    </>
   );
 }

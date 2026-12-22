@@ -11,6 +11,7 @@ export async function GET(req: Request) {
     where: (RETURN_STATUSES as readonly string[]).includes(status) ? { status } : {},
     include: {
       order: { select: { publicId: true, totalPkr: true, summary: true } },
+      responses: { include: { seller: { select: { store: { select: { name: true } } } } } },
       user: { select: { name: true, phone: true, email: true } },
     },
     orderBy: { createdAt: "desc" },

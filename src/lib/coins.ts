@@ -106,7 +106,7 @@ export function coinsFor(commissionPkr: number, sharePct: number, coinValuePaisa
   return Math.max(0, Math.floor((commissionPkr * sharePct) / Math.max(1, coinValuePaisa)));
 }
 
-type CoinLine = { sellerId: string | null; productId: string | null; commissionPkr: number; pricePkr: number; qty: number };
+type CoinLine = { sellerId: string | null; productId: string | null; commissionPkr: number; pricePkr: number; qty: number; itemStatus?: string; sellerOffPkr?: number };
 
 /**
  * The PKR amount coins are a share of. Seller lines use the commission Solangi took.
@@ -114,7 +114,8 @@ type CoinLine = { sellerId: string | null; productId: string | null; commissionP
  * charged a seller in that category (category rate, else the site default). Without this,
  * most of the catalogue (Solangi's own stock) earned no coins at all.
  */
-export async function coinBasePkr(lines: CoinLine[], tx: Prisma.TransactionClient = prisma) {
+export async function coinBasePkr(all: CoinLine[], tx: Prisma.TransactionClient = prisma) {
+  const lines = all.filter((l) => l.itemStatus !== "cancelled");
   let base = 0;
   const own = lines.filter((l) => !l.sellerId);
   for (const l of lines) if (l.sellerId) base += l.commissionPkr;

@@ -9,7 +9,8 @@ import { useToast } from "@/components/ui/Toaster";
 import { TicketThread } from "@/components/support/TicketThread";
 import type { ClientTicket } from "@/lib/support";
 
-type Filter = "" | "open" | "answered" | "closed";
+type Filter = "" | "open" | "in_progress" | "answered" | "resolved" | "closed";
+const hours = (from: string, to: string) => Math.round((new Date(to).getTime() - new Date(from).getTime()) / 360_000) / 10;
 
 export function AdminSupport() {
   const t = useTranslations("Admin");
@@ -18,12 +19,14 @@ export function AdminSupport() {
   const [all, setAll] = useState<ClientTicket[]>([]);
   const [filter, setFilter] = useState<Filter>("open");
   const [current, setCurrent] = useState<ClientTicket | null>(null);
+  const [admins, setAdmins] = useState<{ id: string; name: string }[]>([]);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const d = await apiGet<{ tickets: ClientTicket[] }>("/api/admin/support");
+      const d = await apiGet<{ tickets: ClientTicket[]; admins: { id: string; name: string }[] }>("/api/admin/support");
       setAll(d.tickets);
+      setAdmins(d.admins);
       setError("");
     } catch {
       setError(t("supportLoadFailed"));
@@ -58,6 +61,7 @@ export function AdminSupport() {
           <TicketThread
             ticket={current}
             staff
+            admins={admins}
             onChange={(next) => {
               setCurrent(next);
               void load();
@@ -71,7 +75,9 @@ export function AdminSupport() {
             onChange={setFilter}
             options={[
               { value: "open", label: ts("status.open"), count: count("open") },
+              { value: "in_progress", label: ts("status.in_progress"), count: count("in_progress") },
               { value: "answered", label: ts("status.answered"), count: count("answered") },
+              { value: "resolved", label: ts("status.resolved") },
               { value: "closed", label: ts("status.closed") },
               { value: "", label: t("filterAll") },
             ]}
@@ -94,9 +100,16 @@ export function AdminSupport() {
                         {tk.order ? ` · ${tk.order}` : ""}
                         {tk.customer ? ` · ${tk.customer.name}` : ""} · {tk.updatedAt.slice(0, 10)} ·{" "}
                         {t("messagesCount", { n: tk.messageCount })}
+                        {tk.customer?.role === "seller" ? ` · ${ts("fromSeller")}` : ""}
+                        {tk.assigneeId ? ` · ${admins.find((a) => a.id === tk.assigneeId)?.name ?? ""}` : ""}
+                        {tk.firstReplyAt ? ` · ${ts("repliedIn", { h: hours(tk.createdAt, tk.firstReplyAt) })}` : ""}
+                        {tk.resolvedAt ? ` · ${ts("resolvedIn", { h: hours(tk.createdAt, tk.resolvedAt) })}` : ""}
                       </span>
                     </span>
-                    <StatusPill status={tk.status} label={ts(`status.${tk.status}`)} />
+                    <span className="flex gap-1.5">
+                      {tk.priority === "high" || tk.priority === "urgent" ? <StatusPill status="rejected" label={ts(`priority.${tk.priority}`)} /> : null}
+                      <StatusPill status={tk.status} label={ts(`status.${tk.status}`)} />
+                    </span>
                   </button>
                 </li>
               ))}

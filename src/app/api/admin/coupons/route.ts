@@ -6,7 +6,7 @@ import { couponInput, toClientCoupon } from "@/lib/coupon-admin";
 export async function GET() {
   const gate = await requireRoles(["admin"]);
   if (gate.error) return gate.error;
-  const rows = await prisma.coupon.findMany({ orderBy: { createdAt: "desc" } });
+  const rows = await prisma.coupon.findMany({ where: { sellerId: null }, orderBy: { createdAt: "desc" } });
   return jsonOk({ coupons: rows.map(toClientCoupon) });
 }
 

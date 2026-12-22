@@ -4,6 +4,7 @@ import { HeroSlider } from "@/components/home/HeroSlider";
 import { FlashSale } from "@/components/home/FlashSale";
 import { FeaturedProducts } from "@/components/home/FeaturedProducts";
 import { TrendingProducts } from "@/components/home/TrendingProducts";
+import { SellerPromos } from "@/components/home/SellerPromos";
 import { SellerSpotlight } from "@/components/home/SellerSpotlight";
 import { JoinStrip } from "@/components/home/JoinStrip";
 import { WhyChooseUs } from "@/components/home/WhyChooseUs";
@@ -31,6 +32,7 @@ export default async function HomePage({
       <FlashSale />
       <FeaturedProducts />
       <TrendingProducts />
+      <SellerPromos />
       <SellerSpotlight />
       <JoinStrip />
       <WhyChooseUs />

@@ -18,6 +18,8 @@ type AppliedCoupon = { code: string; discountPkr: number; description: string };
 
 export function CheckoutView() {
   const t = useTranslations("Cart");
+  const to = useTranslations("Ops");
+  const [note, setNote] = useState("");
   const { user, ready: authReady } = useAuth();
   const { ready, lines, subtotalPkr, placeOrder } = useCart();
   // Refreshes unit prices, so the total here is what the server will charge.
@@ -155,6 +157,7 @@ export function CheckoutView() {
         couponCode: coupon?.code,
         useWallet,
         useCoins,
+        note: note.trim(),
       });
       router.push(`/checkout/success?order=${order.id}`);
     } catch (err) {
@@ -218,6 +221,17 @@ export function CheckoutView() {
                 ))}
               </div>
             )}
+            <label className="mt-4 grid gap-1 text-xs font-medium">
+              {to("orderNote")}
+              <textarea
+                rows={2}
+                maxLength={180}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={to("orderNotePh")}
+                className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--teal)]"
+              />
+            </label>
           </fieldset>
 
           <fieldset className="rounded-2xl border border-[var(--line)] bg-white/80 p-5">

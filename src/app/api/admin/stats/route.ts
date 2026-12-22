@@ -26,7 +26,7 @@ export async function GET() {
     prisma.product.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.order.groupBy({ by: ["status"], _count: { _all: true }, _sum: { totalPkr: true } }),
     prisma.orderItem.aggregate({
-      where: { order: { status: "delivered" } },
+      where: { itemStatus: { not: "cancelled" }, order: { status: "delivered" } },
       _sum: { commissionPkr: true },
     }),
     prisma.payout.aggregate({ where: { status: "pending" }, _sum: { amountPkr: true } }),

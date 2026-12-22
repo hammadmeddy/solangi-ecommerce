@@ -6,6 +6,9 @@ import { coinsForOrder } from "@/lib/coins";
 import { commissionPctFor, OrderError, returnWindowDays, toClientOrder } from "@/lib/order-map";
 import { checkCoupon, claimCoupon, CouponError } from "@/lib/coupons";
 import { notify } from "@/lib/notify";
+import { awaySellers } from "@/lib/seller-settings";
+import { acceptHours } from "@/lib/seller-orders";
+import { claimCampaign } from "@/lib/campaigns";
 import { logActivity } from "@/lib/activity";
 import { postWallet, WalletError } from "@/lib/wallet";
 import { allowedText, priceOptions, quote } from "@/lib/pricing";
@@ -23,6 +26,8 @@ const placeSchema = z.object({
   useWallet: z.boolean().optional(),
   /** Spend SBI Coins on this order (up to the admin's limit) */
   useCoins: z.boolean().optional(),
+  /** Instructions for the seller or rider */
+  note: z.string().trim().max(180).optional(),
   lines: z
     .array(
       z.object({
@@ -56,6 +61,7 @@ export async function GET() {
     }
   }
   return jsonOk({
+    ...(session.role === "admin" ? { acceptHours: await acceptHours() } : {}),
     orders: orders.map((o) =>
       toClientOrder(o, { returnWindowDays: windowDays, coinsExpected: expected.get(o.id) ?? 0 }),
     ),
@@ -66,6 +72,11 @@ export async function POST(req: Request) {
   const session = await getActiveSession();
   const parsed = placeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid order payload", 400);
+
+  // The column holds 191 characters: say so instead of failing while saving.
+  if (parsed.data.addressLabel.length > 190) {
+    return jsonError("The delivery address is too long. Shorten it in your address book and try again.", 400);
+  }
 
   // Merge repeated products into one line.
   const qtyById = new Map<string, number>();
@@ -90,12 +101,21 @@ export async function POST(req: Request) {
         sellerId: string | null;
         commissionPkr: number;
         model: string | null;
+        sellerOffPkr: number;
+        campaignId: string | null;
+        campaignOffPkr: number;
       }[] = [];
+      /** Commission % by line, to work it out again after a seller's coupon */
+      const pctOf: number[] = [];
+      const away = await awaySellers(products.map((p) => p.sellerId), tx);
 
       for (const [productId, qty] of qtyById) {
         const product = byId.get(productId);
         if (!product || product.status !== "active") {
           throw new OrderError(`${product?.name ?? "A product"} is no longer available`);
+        }
+        if (product.sellerId && away.has(product.sellerId)) {
+          throw new OrderError(`${product.name}: ${product.sellerName} is not taking orders right now`);
         }
         const options = priceOptions(product);
         const price = quote(options, qty);
@@ -134,6 +154,8 @@ export async function POST(req: Request) {
 
         const pct = await commissionPctFor(product.sellerId, product.categoryId, tx, price.model);
         const lineTotal = price.unitPkr * qty;
+        const campaign = await claimCampaign(product, price, qty, tx);
+        pctOf.push(pct);
         items.push({
           productId,
           name: product.name,
@@ -142,18 +164,34 @@ export async function POST(req: Request) {
           sellerId: product.sellerId,
           model: price.model,
           commissionPkr: Math.round((lineTotal * pct) / 100),
+          sellerOffPkr: 0,
+          campaignId: campaign?.id ?? null,
+          campaignOffPkr: campaign?.offPkr ?? 0,
         });
       }
 
       const subtotalPkr = items.reduce((sum, i) => sum + i.pricePkr * i.qty, 0);
-      // The platform carries the discount: sellers are still paid on full line prices.
+      // Solangi carries its own coupons: sellers are still paid on full line prices.
       let couponCode: string | null = null;
       let discountPkr = 0;
       if (parsed.data.couponCode) {
-        const checked = await checkCoupon(parsed.data.couponCode, session?.sub, subtotalPkr, tx);
+        const checked = await checkCoupon(parsed.data.couponCode, session?.sub, items.map((i) => ({ sellerId: i.sellerId, amountPkr: i.pricePkr * i.qty })), tx);
         await claimCoupon(checked.coupon, tx);
         couponCode = checked.coupon.code;
         discountPkr = checked.discountPkr;
+        // The seller pays for their own coupon: it comes off their lines before commission.
+        if (checked.coupon.sellerId) {
+          const mine = items.map((i, n) => ({ i, n })).filter(({ i }) => i.sellerId === checked.coupon.sellerId);
+          const total = mine.reduce((sum, { i }) => sum + i.pricePkr * i.qty, 0);
+          let rest = discountPkr;
+          mine.forEach(({ i, n }, at) => {
+            const lineTotal = i.pricePkr * i.qty;
+            const off = at === mine.length - 1 ? rest : Math.floor((discountPkr * lineTotal) / total);
+            rest -= off;
+            i.sellerOffPkr = off;
+            i.commissionPkr = Math.round(((lineTotal - off) * pctOf[n]) / 100);
+          });
+        }
       }
       // SBI Coins come off after the coupon; like coupons, Solangi carries the discount.
       let coinsRedeemed = 0;
@@ -178,7 +216,7 @@ export async function POST(req: Request) {
       const summary = items
         .map((i) => `${i.name} × ${i.qty}`)
         .join(" · ")
-        .slice(0, 500);
+        .slice(0, 180);
 
       let publicId = "";
       for (let attempt = 0; attempt < 5 && !publicId; attempt++) {
@@ -202,6 +240,8 @@ export async function POST(req: Request) {
           coinsRedeemed,
           coinDiscountPkr,
           addressLabel: parsed.data.addressLabel,
+          customerNote: parsed.data.note ?? "",
+          events: { create: { action: "placed", actorRole: "customer", actorId: session?.sub } },
           customerName: parsed.data.customerName || session?.name,
           phone: parsed.data.phone || session?.phone,
           items: { create: items },

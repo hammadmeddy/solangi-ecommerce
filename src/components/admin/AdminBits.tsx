@@ -62,6 +62,12 @@ const STATUS_TONE: Record<string, keyof typeof TONES> = {
   expired: "neutral",
   inactive: "neutral",
   under_review: "warn",
+  in_progress: "neutral",
+  processing: "neutral",
+  resolved: "good",
+  replaced: "good",
+  failed: "bad",
+  reversed: "bad",
   info_required: "warn",
   paused: "neutral",
   rejected: "bad",
@@ -125,7 +131,7 @@ export function FilterTabs<T extends string>({
           }`}
         >
           {o.label}
-          {o.count ? <span className="ml-1.5 opacity-70">{o.count}</span> : null}
+          {o.count ? <span className="ms-1.5 opacity-70">{o.count}</span> : null}
         </button>
       ))}
     </div>

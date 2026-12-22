@@ -98,7 +98,7 @@ export async function GET(req: Request) {
         _count: true,
       }),
       prisma.orderItem.aggregate({
-        where: { order: { createdAt: inRange, status: "delivered" } },
+        where: { itemStatus: { not: "cancelled" }, order: { createdAt: inRange, status: "delivered" } },
         _sum: { commissionPkr: true },
       }),
       prisma.returnRequest.aggregate({
@@ -109,7 +109,7 @@ export async function GET(req: Request) {
       prisma.user.count({ where: { role: "customer", createdAt: inRange } }),
       prisma.orderItem.groupBy({
         by: ["productId", "name"],
-        where: { order: live },
+        where: { order: live, itemStatus: { not: "cancelled" } },
         _sum: { qty: true },
         orderBy: { _sum: { qty: "desc" } },
         take: 10,
@@ -126,7 +126,7 @@ export async function GET(req: Request) {
 
   // Revenue per product needs price × qty, which groupBy can't multiply.
   const lineRevenue = await prisma.orderItem.findMany({
-    where: { order: live, productId: { in: topLines.map((l) => l.productId).filter((x): x is string => !!x) } },
+    where: { order: live, itemStatus: { not: "cancelled" }, productId: { in: topLines.map((l) => l.productId).filter((x): x is string => !!x) } },
     select: { productId: true, qty: true, pricePkr: true },
   });
   const revenueBy = new Map<string, number>();

@@ -1,4 +1,4 @@
-import type { Order, ReturnRequest, User } from "@prisma/client";
+import type { Order, ReturnRequest, ReturnResponse, User } from "@prisma/client";
 
 export const RETURN_REASONS = [
   "damaged",
@@ -8,11 +8,12 @@ export const RETURN_REASONS = [
   "other",
 ] as const;
 
-export const RETURN_STATUSES = ["requested", "approved", "rejected", "refunded"] as const;
+export const RETURN_STATUSES = ["requested", "approved", "rejected", "refunded", "replaced"] as const;
 
 type ReturnRow = ReturnRequest & {
   order: Pick<Order, "publicId" | "totalPkr" | "summary">;
   user?: Pick<User, "name" | "phone" | "email">;
+  responses?: (ReturnResponse & { seller: { store: { name: string } | null } })[];
 };
 
 export function toClientReturn(r: ReturnRow) {
@@ -24,6 +25,15 @@ export function toClientReturn(r: ReturnRow) {
     reason: r.reason,
     details: r.details,
     imageUrl: r.imageUrl,
+    wants: r.wants,
+    responses: (r.responses ?? []).map((x) => ({
+      store: x.seller.store?.name ?? "",
+      answer: x.answer,
+      message: x.message,
+      imageUrl: x.imageUrl,
+      condition: x.condition,
+      receivedAt: x.receivedAt?.toISOString() ?? null,
+    })),
     status: r.status,
     refundPkr: r.refundPkr,
     refundMethod: r.refundMethod,

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
-import { TICKET_CATEGORIES, toClientTicket } from "@/lib/support";
+import { TICKET_CATEGORIES, TICKET_PRIORITIES, toClientTicket } from "@/lib/support";
+import { saveImageUpload } from "@/lib/uploads";
 import { logActivity } from "@/lib/activity";
 
 export async function GET() {
@@ -21,6 +22,9 @@ const createSchema = z.object({
   category: z.enum(TICKET_CATEGORIES),
   order: z.string().max(40).optional(),
   body: z.string().trim().min(10).max(2000),
+  priority: z.enum(TICKET_PRIORITIES).optional(),
+  /** A screenshot or photo */
+  imageDataUrl: z.string().max(2_200_000).optional(),
 });
 
 /** Opens a support request or complaint, optionally about one of the customer's orders. */
@@ -33,7 +37,7 @@ export async function POST(req: Request) {
   let orderId: string | null = null;
   if (parsed.data.order) {
     const order = await prisma.order.findFirst({
-      where: { publicId: parsed.data.order, userId: session.sub },
+      where: { publicId: parsed.data.order, OR: [{ userId: session.sub }, { items: { some: { sellerId: session.sub } } }] },
       select: { id: true },
     });
     if (!order) return jsonError("Order not found", 404);
@@ -47,6 +51,15 @@ export async function POST(req: Request) {
   }
   if (!publicId) return jsonError("Could not open the request, try again", 500);
 
+  let attachmentUrl: string | null = null;
+  if (parsed.data.imageDataUrl) {
+    try {
+      attachmentUrl = await saveImageUpload("support", `${publicId}-${crypto.randomUUID().slice(0, 8)}`, parsed.data.imageDataUrl);
+    } catch (err) {
+      return jsonError(err instanceof Error ? err.message : "Could not save the picture", 400);
+    }
+  }
+
   const ticket = await prisma.supportTicket.create({
     data: {
       publicId,
@@ -54,7 +67,8 @@ export async function POST(req: Request) {
       orderId,
       category: parsed.data.category,
       subject: parsed.data.subject,
-      messages: { create: { authorId: session.sub, body: parsed.data.body } },
+      messages: { create: { authorId: session.sub, body: parsed.data.body, attachmentUrl } },
+      priority: parsed.data.priority ?? "medium",
     },
     include: { order: { select: { publicId: true } }, messages: { include: { author: { select: { name: true } } } } },
   });

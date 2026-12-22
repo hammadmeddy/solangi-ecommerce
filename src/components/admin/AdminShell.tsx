@@ -2,9 +2,10 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SolangiLogo } from "@/components/brand/SolangiLogo";
+import { PanelMenu } from "@/components/ui/PanelMenu";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 
 const NAV = [
@@ -14,6 +15,9 @@ const NAV = [
   { href: "/admin/seller-types" as const, key: "navSellerTypes" as const },
   { href: "/admin/moderation" as const, key: "navModeration" as const },
   { href: "/admin/payouts" as const, key: "navPayouts" as const },
+  { href: "/admin/marketing" as const, key: "navMarketing" as const },
+  { href: "/admin/seller-ranks" as const, key: "navSellerRanks" as const },
+  { href: "/admin/announcements" as const, key: "navAnnouncements" as const },
   { href: "/admin/returns" as const, key: "navReturns" as const },
   { href: "/admin/wallets" as const, key: "navWallets" as const },
   { href: "/admin/rewards" as const, key: "navRewards" as const },
@@ -43,7 +47,6 @@ export function AdminShell({
   const ta = useTranslations("Auth");
   const { user, ready, signOut } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     if (!ready) return;
@@ -75,31 +78,7 @@ export function AdminShell({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[230px_1fr]">
-        <aside className="h-fit rounded-2xl border border-[var(--line)] bg-white/75 p-3">
-          <p className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-            {user.name}
-          </p>
-          <nav className="grid gap-1" aria-label={t("navLabel")}>
-            {NAV.map((item) => {
-              const active =
-                item.href === "/admin"
-                  ? pathname === "/admin"
-                  : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                    active
-                      ? "bg-[var(--ink)] text-[var(--cream)]"
-                      : "text-[var(--ink-soft)] hover:bg-[var(--mist)]"
-                  }`}
-                >
-                  {t(item.key)}
-                </Link>
-              );
-            })}
-          </nav>
+        <PanelMenu root="/admin" items={NAV.map((i) => ({ href: i.href, label: t(i.key) }))} name={user.name} label={t("navLabel")}>
           <Link
             href="/"
             className="mt-3 block rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--teal)] hover:bg-[var(--mist)]"
@@ -112,11 +91,11 @@ export function AdminShell({
               signOut();
               router.push("/auth/admin");
             }}
-            className="mt-1 w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[var(--sale)] hover:bg-[var(--mist)]"
+            className="mt-1 w-full rounded-xl px-3 py-2.5 text-start text-sm font-medium text-[var(--sale)] hover:bg-[var(--mist)]"
           >
             {ta("signOut")}
           </button>
-        </aside>
+        </PanelMenu>
 
         <div className="min-w-0 rounded-2xl border border-[var(--line)] bg-white/80 p-5 md:p-7">
           {children}

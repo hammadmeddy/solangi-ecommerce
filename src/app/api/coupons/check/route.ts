@@ -24,13 +24,15 @@ export async function POST(req: Request) {
     include: { offers: true },
   });
   const options = new Map(products.map((p) => [p.id, priceOptions(p)]));
-  const subtotalPkr = parsed.data.lines.reduce(
-    (sum, l) => sum + (quote(options.get(l.productId) ?? [], l.qty)?.unitPkr ?? 0) * l.qty,
-    0,
-  );
+  const sellerOf = new Map(products.map((p) => [p.id, p.sellerId]));
+  const lines = parsed.data.lines.map((l) => ({
+    sellerId: sellerOf.get(l.productId) ?? null,
+    amountPkr: (quote(options.get(l.productId) ?? [], l.qty)?.unitPkr ?? 0) * l.qty,
+  }));
+  const subtotalPkr = lines.reduce((sum, l) => sum + l.amountPkr, 0);
 
   try {
-    const { coupon, discountPkr } = await checkCoupon(parsed.data.code, session?.sub, subtotalPkr);
+    const { coupon, discountPkr } = await checkCoupon(parsed.data.code, session?.sub, lines);
     return jsonOk({
       code: coupon.code,
       discountPkr,

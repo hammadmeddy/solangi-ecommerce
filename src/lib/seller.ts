@@ -86,42 +86,63 @@ export type SellerListing = {
 export type SellerOrder = {
   id: string;
   placedAt: string;
+  placedTime: string;
   buyer: string;
   city: string;
-  /** Full address and phone appear once the seller has packed the order */
+  /** Full address and phone appear once the seller has accepted the order */
   address: string | null;
   phone: string | null;
   /** The whole order's status (admin controls delivered/cancelled) */
   orderStatus: string;
   /** The seller's own progress on their lines */
   status: string;
+  accepted: boolean;
+  /** Accept before this time (null once accepted) */
+  acceptBy: string | null;
+  /** "" | hold | ready | in_transit | out_for_delivery | failed */
+  stage: string;
+  payment: string;
+  customerNote: string;
+  cancelRequest: string;
+  cancelNote: string;
+  canAnswerCancel: boolean;
+  returnStatus: string | null;
+  deliveredAt: string | null;
+  /** Lines still being bought; cancelled ones are left out of the money */
   totalPkr: number;
+  /** The seller's own coupon */
+  offPkr: number;
   commissionPkr: number;
+  netPkr: number;
   summary: string;
   courier: string | null;
   trackingNumber: string | null;
-  lines: { id: string; name: string; qty: number; pricePkr: number; itemStatus: string; model: string | null }[];
+  parcel: string;
+  lines: {
+    id: string;
+    name: string;
+    qty: number;
+    pricePkr: number;
+    itemStatus: string;
+    model: string | null;
+    sku: string;
+    imageUrl: string | null;
+  }[];
 };
 
 export type SellerEarnings = {
   grossPkr: number;
   commissionPkr: number;
+  refundPkr: number;
   netPkr: number;
+  adjustPkr: number;
+  heldPkr: number;
   paidPkr: number;
   pendingPayoutPkr: number;
   availablePkr: number;
   openPkr: number;
   /** The seller's own rate, or null when the rate depends on the product category */
   commissionPct: number | null;
-  payouts: {
-    id: string;
-    amountPkr: number;
-    periodLabel: string;
-    status: "pending" | "paid";
-    note: string;
-    paidAt: string | null;
-    createdAt: string;
-  }[];
 };
 
 export const SELLER_STORAGE = {

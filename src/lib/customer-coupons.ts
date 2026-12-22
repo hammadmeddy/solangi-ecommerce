@@ -7,4 +7,6 @@ export type CustomerCoupon = {
   expiresAt: string | null;
   description: string;
   usesLeft: number;
+  /** Only for this seller's products (null = whole shop) */
+  store: string | null;
 };

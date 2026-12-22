@@ -1,237 +1,260 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useDialog } from "@/components/ui/Dialog";
 import { AdminShell } from "./AdminShell";
-import { EmptyState, StatusPill, ghostBtn, inputClass, primaryBtn } from "./AdminBits";
-import { apiGet, apiSend } from "@/lib/api-client";
+import { EmptyState, FilterTabs, StatusPill, dangerBtn, ghostBtn, inputClass, primaryBtn } from "./AdminBits";
+import { apiSend } from "@/lib/api-client";
+import { useApi } from "@/lib/use-api";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { useToast } from "@/components/ui/Toaster";
 import { UiDropdown } from "@/components/ui/UiDropdown";
+import { PremiumLoader } from "@/components/ui/PremiumLoader";
+import { Table } from "@/components/seller/SellerEarnings";
 import type { SellerBalance } from "@/lib/earnings";
+import type { ClientPayout, ClientPayoutAccount } from "@/lib/seller-payouts";
 
-type SellerRow = { userId: string; name: string; phone: string; balance?: SellerBalance };
-type PayoutRow = {
-  id: string;
-  sellerId: string;
-  storeName: string;
-  amountPkr: number;
-  periodLabel: string;
-  status: "pending" | "paid";
-  note: string;
-  paidAt: string | null;
-  createdAt: string;
+type PayoutRow = ClientPayout & { sellerId: string; storeName: string };
+type AccountRow = ClientPayoutAccount & { sellerId: string; storeName: string; ownerName: string; phone: string };
+type Data = { sellers: { userId: string; name: string; phone: string; balance?: SellerBalance }[]; payouts: PayoutRow[]; accounts: AccountRow[] };
+
+/** Buttons offered at each step; the server checks the same moves. */
+const NEXT: Record<string, string[]> = {
+  pending: ["review", "approve", "reject"],
+  under_review: ["approve", "reject"],
+  approved: ["process", "paid", "reject"],
+  processing: ["paid", "fail"],
+  paid: ["reverse"],
 };
+const BAD = ["reject", "fail", "reverse"];
+const small = "!px-3.5 !py-1.5 !text-xs";
+type Tab = "open" | "accounts" | "all" | "balances";
 
 export function AdminPayouts() {
   const t = useTranslations("Admin");
+  return (
+    <AdminShell title={t("payoutsTitle")} subtitle={t("payoutsSub")}>
+      <Payouts />
+    </AdminShell>
+  );
+}
+
+function Payouts() {
+  const t = useTranslations("Admin");
+  const to = useTranslations("Ops");
   const { format } = useCurrency();
   const toast = useToast();
   const dialog = useDialog();
-  const [sellers, setSellers] = useState<SellerRow[]>([]);
-  const [payouts, setPayouts] = useState<PayoutRow[]>([]);
+  const { data, failed, reload } = useApi<Data>("/api/admin/payouts");
+  const [tab, setTab] = useState<Tab>("open");
   const [form, setForm] = useState({ sellerId: "", amountPkr: 0, periodLabel: "", note: "" });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  if (failed && !data) return <EmptyState>{t("payoutsLoadFailed")}</EmptyState>;
+  if (!data) return <PremiumLoader variant="panel" label={t("loading")} />;
 
-  const load = useCallback(async () => {
+  const open = data.payouts.filter((p) => NEXT[p.status] && p.status !== "paid");
+  const waiting = data.accounts.filter((a) => a.status === "pending");
+  const selected = data.sellers.find((s) => s.userId === form.sellerId);
+
+  async function run(work: () => Promise<unknown>, done: string) {
+    setBusy(true);
     try {
-      const data = await apiGet<{ sellers: SellerRow[]; payouts: PayoutRow[] }>("/api/admin/payouts");
-      setSellers(data.sellers);
-      setPayouts(data.payouts);
-      setError("");
-    } catch {
-      setError(t("payoutsLoadFailed"));
+      await work();
+      toast.success(done);
+      await reload();
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("payoutFailed"));
+      return false;
+    } finally {
+      setBusy(false);
     }
-  }, [t]);
+  }
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  async function move(p: PayoutRow, action: string) {
+    const about = { amount: format(p.sendPkr), store: p.storeName };
+    let extra = {};
+    if (action === "paid") {
+      const paidRef = await dialog.prompt({ message: to("paidAsk", about), minLength: 3, multiline: false });
+      if (!paidRef) return;
+      extra = { paidRef };
+    } else if (BAD.includes(action)) {
+      const reason = await dialog.prompt({ message: to(action === "reject" ? "payoutRejectAsk" : action === "fail" ? "failAsk" : "reverseAsk", about), minLength: 3, tone: "danger" });
+      if (!reason) return;
+      extra = { reason };
+    }
+    await run(() => apiSend("PATCH", `/api/admin/payouts/${p.id}`, { action, ...extra }), to("payoutMoved"));
+  }
 
-  const selected = sellers.find((s) => s.userId === form.sellerId);
+  async function account(a: AccountRow, action: "verify" | "reject") {
+    let note: string | null | undefined;
+    if (action === "reject") {
+      note = await dialog.prompt({ message: to("accountRejectAsk", { store: a.storeName }), minLength: 3, tone: "danger" });
+      if (!note) return;
+    }
+    await run(() => apiSend("PATCH", `/api/admin/payout-accounts/${a.id}`, { action, note }), to("saved"));
+  }
 
   async function record(e: FormEvent) {
     e.preventDefault();
-    if (!form.sellerId || form.amountPkr <= 0) return;
-    setBusy(true);
-    try {
-      await apiSend("POST", "/api/admin/payouts", form);
-      toast.success(t("payoutRecorded"));
+    if (await run(() => apiSend("POST", "/api/admin/payouts", form), t("payoutRecorded"))) {
       setForm({ sellerId: "", amountPkr: 0, periodLabel: "", note: "" });
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("payoutFailed"));
-    } finally {
-      setBusy(false);
+      setTab("open");
     }
   }
 
-  async function markPaid(p: PayoutRow) {
-    const note = await dialog.prompt({ message: t("markPaidPrompt", { amount: format(p.amountPkr), store: p.storeName }) });
-    if (note === null) return;
-    setBusy(true);
-    try {
-      await apiSend("PATCH", `/api/admin/payouts/${p.id}`, { status: "paid", note: note || undefined });
-      toast.success(t("payoutPaid"));
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("payoutFailed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(p: PayoutRow) {
-    if (!(await dialog.confirm({ message: t("payoutDeleteConfirm"), tone: "danger" }))) return;
-    setBusy(true);
-    try {
-      await apiSend("DELETE", `/api/admin/payouts/${p.id}`);
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("payoutFailed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <AdminShell title={t("payoutsTitle")} subtitle={t("payoutsSub")}>
-      {error ? <p className="mb-4 text-sm text-[var(--sale)]">{error}</p> : null}
-
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-[var(--muted)]">
-        {t("balances")}
-      </h2>
-      {sellers.length === 0 ? (
-        <EmptyState>{t("sellersEmpty")}</EmptyState>
-      ) : (
-        <div className="mb-8 overflow-x-auto rounded-xl border border-[var(--line)]">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="bg-[var(--mist)]/60 text-left text-xs uppercase tracking-wider text-[var(--muted)]">
-              <tr>
-                <th className="px-3 py-2">{t("storeLabel")}</th>
-                <th className="px-3 py-2 text-right">{t("sellerSales")}</th>
-                <th className="px-3 py-2 text-right">{t("commission")}</th>
-                <th className="px-3 py-2 text-right">{t("paid")}</th>
-                <th className="px-3 py-2 text-right">{t("sellerAvailable")}</th>
-                <th className="px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {sellers.map((s) => (
-                <tr key={s.userId} className="border-t border-[var(--line)]">
-                  <td className="px-3 py-2 font-medium">{s.name}</td>
-                  <td className="px-3 py-2 text-right">{format(s.balance?.grossPkr ?? 0)}</td>
-                  <td className="px-3 py-2 text-right">{format(s.balance?.commissionPkr ?? 0)}</td>
-                  <td className="px-3 py-2 text-right">{format(s.balance?.paidPkr ?? 0)}</td>
-                  <td className="px-3 py-2 text-right font-semibold">{format(s.balance?.availablePkr ?? 0)}</td>
-                  <td className="px-3 py-2 text-right">
-                    {(s.balance?.availablePkr ?? 0) > 0 ? (
-                      <button
-                        type="button"
-                        className="text-xs font-semibold text-[var(--teal)]"
-                        onClick={() =>
-                          setForm({ ...form, sellerId: s.userId, amountPkr: s.balance?.availablePkr ?? 0 })
-                        }
-                      >
-                        {t("payThis")}
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <form onSubmit={record} className="mb-8 grid gap-3 rounded-xl border border-[var(--line)] bg-[var(--cream)]/40 p-4">
-        <h2 className="text-sm font-semibold">{t("recordPayout")}</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <UiDropdown
-            variant="field"
-            ariaLabel={t("storeLabel")}
-            label={t("storeLabel")}
-            value={form.sellerId}
-            options={[
-              { value: "", label: t("chooseSeller") },
-              ...sellers.map((s) => ({ value: s.userId, label: s.name })),
-            ]}
-            onChange={(sellerId) => setForm({ ...form, sellerId })}
-          />
-          <label className="grid gap-1 text-xs font-medium">
-            {t("amountPkr")}
-            <input
-              type="number"
-              min={1}
-              max={selected?.balance?.availablePkr ?? undefined}
-              value={form.amountPkr || ""}
-              onChange={(e) => setForm({ ...form, amountPkr: Number(e.target.value) || 0 })}
-              className={inputClass}
-            />
-          </label>
-          <label className="grid gap-1 text-xs font-medium">
-            {t("period")}
-            <input
-              value={form.periodLabel}
-              placeholder={t("periodPh")}
-              onChange={(e) => setForm({ ...form, periodLabel: e.target.value })}
-              className={inputClass}
-            />
-          </label>
-        </div>
-        <input
-          value={form.note}
-          placeholder={t("payoutNotePh")}
-          onChange={(e) => setForm({ ...form, note: e.target.value })}
-          className={inputClass}
-        />
-        {selected?.balance ? (
-          <p className="text-xs text-[var(--muted)]">
-            {t("availableFor", { store: selected.name, amount: format(selected.balance.availablePkr) })}
-          </p>
-        ) : null}
-        <button type="submit" disabled={busy || !form.sellerId || form.amountPkr <= 0} className={`${primaryBtn} justify-self-start`}>
-          {t("recordPayout")}
-        </button>
-      </form>
-
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-[var(--muted)]">
-        {t("ledger")}
-      </h2>
-      {payouts.length === 0 ? (
-        <EmptyState>{t("payoutsEmpty")}</EmptyState>
-      ) : (
-        <ul className="grid gap-2">
-          {payouts.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-3 py-3 text-sm">
-              <div>
-                <p className="flex flex-wrap items-center gap-2 font-semibold">
-                  {p.storeName} · {format(p.amountPkr)}
-                  <StatusPill status={p.status} label={t(`payout_${p.status}`)} />
-                </p>
-                <p className="text-xs text-[var(--muted)]">
-                  {p.createdAt.slice(0, 10)}
-                  {p.periodLabel ? ` · ${p.periodLabel}` : ""}
-                  {p.paidAt ? ` · ${t("paidOn")} ${p.paidAt.slice(0, 10)}` : ""}
-                  {p.note ? ` · ${p.note}` : ""}
-                </p>
-              </div>
-              {p.status === "pending" ? (
-                <div className="flex gap-2">
-                  <button type="button" className={primaryBtn} disabled={busy} onClick={() => void markPaid(p)}>
-                    {t("markPaid")}
+  const list = (rows: PayoutRow[]) =>
+    rows.length === 0 ? (
+      <EmptyState>{t("payoutsEmpty")}</EmptyState>
+    ) : (
+      <ul className="grid gap-2">
+        {rows.map((p) => (
+          <li key={p.id} className="rounded-xl border border-[var(--line)] px-4 py-3 text-sm">
+            <p className="flex flex-wrap items-center gap-2 font-semibold">
+              <span dir="ltr">{p.ref}</span> {p.storeName} · {format(p.amountPkr)}
+              <StatusPill status={p.status} label={to(`payout.${p.status}`)} />
+              {p.source === "seller" ? <span className="text-xs font-medium text-[var(--muted)]">{to("askedBySeller")}</span> : null}
+            </p>
+            {p.method ? (
+              <p className="mt-1">
+                {to("sendLine", { amount: format(p.sendPkr) })} {to(`method.${p.method}`)} <strong dir="ltr">{p.accountNumber}</strong> · {p.accountTitle}
+                {p.bankName ? ` · ${p.bankName}` : ""}
+                {p.feePkr ? ` · ${to("feeOnly", { fee: format(p.feePkr) })}` : ""}
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-amber-800">{to("noAccount")}</p>
+            )}
+            <p className="text-xs text-[var(--muted)]">
+              {[p.createdAt.slice(0, 10), p.periodLabel, p.paidAt ? `${t("paidOn")} ${p.paidAt.slice(0, 10)}` : "", p.paidRef ? `${to("reference")}: ${p.paidRef}` : "", p.note, p.reason].filter(Boolean).join(" · ")}
+            </p>
+            {NEXT[p.status] ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {NEXT[p.status].map((a) => (
+                  <button key={a} type="button" disabled={busy} className={`${BAD.includes(a) ? dangerBtn : a === "paid" ? primaryBtn : ghostBtn} ${small}`} onClick={() => void move(p, a)}>
+                    {to(`payoutDo.${a}`)}
                   </button>
-                  <button type="button" className={ghostBtn} disabled={busy} onClick={() => void remove(p)}>
+                ))}
+                {p.status === "pending" && p.source === "admin" ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={`${ghostBtn} ${small}`}
+                    onClick={async () => {
+                      if (await dialog.confirm({ message: t("payoutDeleteConfirm"), tone: "danger" })) void run(() => apiSend("DELETE", `/api/admin/payouts/${p.id}`), to("saved"));
+                    }}
+                  >
                     {t("delete")}
                   </button>
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </AdminShell>
+                ) : null}
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    );
+
+  return (
+    <>
+      <FilterTabs<Tab>
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "open", label: to("payTabOpen"), count: open.length },
+          { value: "accounts", label: to("payTabAccounts"), count: waiting.length },
+          { value: "all", label: to("payTabAll") },
+          { value: "balances", label: t("balances") },
+        ]}
+      />
+      {tab === "open" ? list(open) : null}
+      {tab === "all" ? list(data.payouts) : null}
+
+      {tab === "accounts" ? (
+        data.accounts.length === 0 ? (
+          <EmptyState>{to("accountsEmpty")}</EmptyState>
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-[var(--muted)]">{to("accountsHow")}</p>
+            <ul className="grid gap-2">
+              {[...waiting, ...data.accounts.filter((a) => a.status !== "pending")].map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] px-4 py-3 text-sm">
+                  <div>
+                    <p className="flex flex-wrap items-center gap-2 font-semibold">
+                      {a.storeName} <StatusPill status={a.status === "verified" ? "approved" : a.status} label={to(`account_${a.status}`)} />
+                    </p>
+                    <p>
+                      {to(`method.${a.method}`)} <strong dir="ltr">{a.accountNumber}</strong> · {a.accountTitle}
+                      {a.bankName ? ` · ${a.bankName}` : ""}
+                    </p>
+                    <p className="text-xs text-[var(--muted)]">
+                      {to("ownerLine", { name: a.ownerName, phone: a.phone })}
+                      {a.note ? ` · ${a.note}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {a.status !== "verified" ? (
+                      <button type="button" disabled={busy} className={`${primaryBtn} ${small}`} onClick={() => void account(a, "verify")}>
+                        {to("verify")}
+                      </button>
+                    ) : null}
+                    {a.status !== "rejected" ? (
+                      <button type="button" disabled={busy} className={`${dangerBtn} ${small}`} onClick={() => void account(a, "reject")}>
+                        {t("reject")}
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      ) : null}
+
+      {tab === "balances" ? (
+        <>
+          <Table
+            empty={t("sellersEmpty")}
+            head={[t("storeLabel"), t("sellerSales"), t("commission"), to("refund"), to("held"), t("paid"), t("sellerAvailable")]}
+            rows={data.sellers.map((s) => {
+              const b = s.balance;
+              return [s.name, ...[b?.grossPkr, b?.commissionPkr, b?.refundPkr, b?.heldPkr, b?.paidPkr, b?.availablePkr].map((v) => format(v ?? 0))];
+            })}
+          />
+          <form onSubmit={record} className="grid gap-3 rounded-xl border border-[var(--line)] bg-[var(--cream)]/40 p-4">
+            <h2 className="text-sm font-semibold">{t("recordPayout")}</h2>
+            <p className="text-xs text-[var(--muted)]">{to("recordHow")}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <UiDropdown
+                variant="field"
+                ariaLabel={t("storeLabel")}
+                label={t("storeLabel")}
+                value={form.sellerId}
+                options={[{ value: "", label: t("chooseSeller") }, ...data.sellers.map((s) => ({ value: s.userId, label: s.name }))]}
+                onChange={(sellerId) => setForm({ ...form, sellerId, amountPkr: Math.max(0, data.sellers.find((s) => s.userId === sellerId)?.balance?.availablePkr ?? 0) })}
+              />
+              <label className="grid gap-1 text-xs font-medium">
+                {t("amountPkr")}
+                <input
+                  type="number"
+                  min={1}
+                  max={selected?.balance?.availablePkr ?? undefined}
+                  value={form.amountPkr || ""}
+                  onChange={(e) => setForm({ ...form, amountPkr: Number(e.target.value) || 0 })}
+                  className={inputClass}
+                />
+              </label>
+              <label className="grid gap-1 text-xs font-medium">
+                {t("period")}
+                <input value={form.periodLabel} maxLength={60} placeholder={t("periodPh")} onChange={(e) => setForm({ ...form, periodLabel: e.target.value })} className={inputClass} />
+              </label>
+            </div>
+            <input value={form.note} maxLength={180} placeholder={t("payoutNotePh")} aria-label={t("note")} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inputClass} />
+            <button type="submit" disabled={busy || !form.sellerId || form.amountPkr <= 0} className={`${primaryBtn} justify-self-start`}>
+              {t("recordPayout")}
+            </button>
+          </form>
+        </>
+      ) : null}
+    </>
   );
 }
