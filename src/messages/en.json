@@ -473,7 +473,37 @@
     "cancelBody": "The seller won't ship it. This can't be undone.",
     "cancelYes": "Yes, cancel it",
     "cancelKeep": "Keep order",
-    "emailLocked": "You sign in with this email, and password links go here. Change it under Settings & security."
+    "emailLocked": "You sign in with this email, and password links go here. Change it under Settings & security.",
+    "navMenu": "Menu",
+    "navGroupAccount": "My account",
+    "navGroupShopping": "My shopping",
+    "navGroupMoney": "Wallet & rewards",
+    "navGroupHelp": "Help & updates",
+    "navCoupons": "My coupons",
+    "ordersFilter": "Show orders",
+    "ordersTab": {
+      "all": "All",
+      "placed": "Pending",
+      "packed": "Processing",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "ordersTabEmpty": "No orders here.",
+    "coinsExpectedLine": "You'll get {coins} SBI Coins when this order is delivered.",
+    "coinsEarnedShort": "🪙 {coins} SBI Coins earned",
+    "coinsExpectedShort": "🪙 +{coins} SBI Coins on delivery",
+    "returnOpenShort": "Return possible until {date}",
+    "returnAfterDelivery": "You can request a return once this order is delivered.",
+    "returnWindowOver": "The return window for this order has closed.",
+    "howReturnTitle": "How to return a product",
+    "howReturn1": "Wait until the order shows Delivered. Returns open then, for a few days (the last day is shown on the order).",
+    "howReturn2": "Choose Request a return below (or on the order), pick the reason, describe the problem and add a photo if you can.",
+    "howReturn3": "Our team checks it. You get an alert when it's approved or rejected.",
+    "howReturn4": "Once approved, the item is collected and the refund goes to your Solangi wallet or is sent to you.",
+    "canReturnTitle": "Orders you can return",
+    "canReturnNone": "No delivered order is inside its return window right now.",
+    "myReturnsTitle": "My return requests"
   },
   "Seller": {
     "eyebrow": "Seller portal",
@@ -673,7 +703,9 @@
     "walletPays": "{amount} will be paid from your wallet",
     "payOnDelivery": "Pay on delivery",
     "useCoins": "Use {coins} SBI Coins (−{amount})",
-    "coinDiscount": "SBI Coins"
+    "coinDiscount": "SBI Coins",
+    "offersForYou": "Offers for you — tap to apply:",
+    "offerMin": "from {amount}"
   },
   "Admin": {
     "loginTitle": "Admin access",
@@ -1180,7 +1212,10 @@
     "newsletterRemove": "Remove",
     "newsletterRestore": "Restore",
     "newsletterFailed": "Couldn't update. Please try again.",
-    "newsletterLoadFailed": "Couldn't load subscribers"
+    "newsletterLoadFailed": "Couldn't load subscribers",
+    "couponShow": "Show to customers",
+    "couponShowHint": "Listed under My coupons and offered at checkout. Leave off for private codes you hand out yourself.",
+    "couponShown": "Shown to customers"
   },
   "ModeShop": {
     "home": "Home",
@@ -1341,7 +1376,15 @@
       "admin_debit": "Adjustment by Solangi",
       "rank_reward": "Rank reward"
     },
-    "how": "Your wallet holds money Solangi owes you, such as refunds. It isn't a bank account and doesn't earn profit."
+    "how": "Your wallet holds money Solangi owes you, such as refunds. It isn't a bank account and doesn't earn profit.",
+    "howInTitle": "How money comes in",
+    "howIn1": "Refunds for returned or cancelled orders, when sent to your wallet",
+    "howIn2": "Cash rewards when you reach an SBI Coins rank",
+    "howIn3": "Credits from Solangi (for example compensation or promotions)",
+    "howOutTitle": "How to use it",
+    "howOut1": "Pay for an order at checkout: tick “Use wallet balance”. The rider collects the rest in cash.",
+    "howOut2": "Withdraw to JazzCash, Easypaisa or a bank account, from {amount}.",
+    "noTopUp": "Adding money to the wallet isn't available yet: Solangi works with cash on delivery for now."
   },
   "Rewards": {
     "title": "My SBI Coins",
@@ -1357,7 +1400,7 @@
     "level": "Level {n}",
     "needs": "{n} coins",
     "reward": "Reward {amount}",
-    "howEarn": "You earn coins worth {pct}% of Solangi's commission on every delivered order from our sellers.",
+    "howEarn": "You earn coins worth {pct}% of Solangi's margin on every delivered order — from Solangi and from our sellers.",
     "howSpend": "Use coins at checkout to pay up to {pct}% of an order (1 coin = {value}). Coins for a refunded order are taken back.",
     "referTitle": "Invite friends",
     "referBody": "Share your link. When a friend joins with it and their first order is delivered, you get {you} coins and they get {friend}.",
@@ -1439,7 +1482,8 @@
       "completed": "Completed",
       "rejected": "Rejected"
     },
-    "toWalletShort": "to wallet"
+    "toWalletShort": "to wallet",
+    "onTheWay": "+{coins} coins on the way from {orders, plural, one {# order} other {# orders}} — added when delivered"
   },
   "Wishlist": {
     "add": "Save to wishlist",
@@ -1676,5 +1720,20 @@
     "sub": "The people behind Solangi Ecommerce.",
     "group_board": "Board of Directors",
     "group_management": "Corporate & Management Team"
+  },
+  "Coupons": {
+    "title": "My coupons",
+    "sub": "Discount codes for you. Use one at checkout.",
+    "none": "No coupons for you right now.",
+    "noneHow": "When Solangi runs an offer, its code appears here and at checkout. Coupons also come by email and in alerts.",
+    "off": "{amount} off",
+    "minOrder": "orders from {amount}",
+    "upTo": "up to {amount}",
+    "until": "until {date}",
+    "used": "Already used",
+    "copy": "Copy code",
+    "copied": "{code} copied",
+    "how": "At checkout, tap the offer or paste the code in the Coupon box.",
+    "toCart": "Go to cart"
   }
 }

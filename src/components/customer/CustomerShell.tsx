@@ -1,24 +1,67 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Bell,
+  ChevronDown,
+  Coins,
+  Heart,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  MapPin,
+  Package,
+  RotateCcw,
+  ShieldCheck,
+  Store,
+  TicketPercent,
+  UserRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 
-const NAV = [
-  { href: "/account" as const, key: "navDashboard" as const },
-  { href: "/account/profile" as const, key: "navProfile" as const },
-  { href: "/account/addresses" as const, key: "navAddresses" as const },
-  { href: "/account/orders" as const, key: "navOrders" as const },
-  { href: "/account/returns" as const, key: "navReturns" as const },
-  { href: "/account/wallet" as const, key: "navWallet" as const },
-  { href: "/account/rewards" as const, key: "navRewards" as const },
-  { href: "/account/wishlist" as const, key: "navWishlist" as const },
-  { href: "/account/notifications" as const, key: "navNotifications" as const },
-  { href: "/account/support" as const, key: "navSupport" as const },
-  { href: "/account/settings" as const, key: "navSettings" as const },
+type NavItem = { href: `/account${string}`; key: string; icon: LucideIcon };
+
+/** Grouped as in the client's customer-panel spec (file 2). */
+const GROUPS: { key: string; items: NavItem[] }[] = [
+  {
+    key: "navGroupAccount",
+    items: [
+      { href: "/account", key: "navDashboard", icon: LayoutDashboard },
+      { href: "/account/profile", key: "navProfile", icon: UserRound },
+      { href: "/account/addresses", key: "navAddresses", icon: MapPin },
+      { href: "/account/settings", key: "navSettings", icon: ShieldCheck },
+    ],
+  },
+  {
+    key: "navGroupShopping",
+    items: [
+      { href: "/account/orders", key: "navOrders", icon: Package },
+      { href: "/account/returns", key: "navReturns", icon: RotateCcw },
+      { href: "/account/wishlist", key: "navWishlist", icon: Heart },
+    ],
+  },
+  {
+    key: "navGroupMoney",
+    items: [
+      { href: "/account/wallet", key: "navWallet", icon: Wallet },
+      { href: "/account/rewards", key: "navRewards", icon: Coins },
+      { href: "/account/coupons", key: "navCoupons", icon: TicketPercent },
+    ],
+  },
+  {
+    key: "navGroupHelp",
+    items: [
+      { href: "/account/notifications", key: "navNotifications", icon: Bell },
+      { href: "/account/support", key: "navSupport", icon: LifeBuoy },
+    ],
+  },
 ];
+const ALL = GROUPS.flatMap((g) => g.items);
 
 export function CustomerShell({
   title,
@@ -34,6 +77,11 @@ export function CustomerShell({
   const { user, ready, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Longest matching link wins, so /account doesn't light up on every page.
+  const current = ALL.filter((i) => (i.href === "/account" ? pathname === "/account" : pathname.startsWith(i.href))).sort(
+    (a, b) => b.href.length - a.href.length,
+  )[0];
 
   useEffect(() => {
     if (ready && !user) router.replace("/auth/login");
@@ -46,8 +94,8 @@ export function CustomerShell({
   }
 
   return (
-    <section className="wrap py-8 md:py-12">
-      <div className="mb-8">
+    <section className="wrap py-6 md:py-12">
+      <div className="mb-5 md:mb-8">
         <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">
           {t("eyebrow")}
         </p>
@@ -59,50 +107,77 @@ export function CustomerShell({
         ) : null}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-        <aside className="h-fit rounded-2xl border border-[var(--line)] bg-white/75 p-3">
-          <p className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-            {user.name}
-          </p>
-          <nav className="grid gap-1" aria-label={t("navLabel")}>
-            {NAV.map((item) => {
-              const active =
-                item.href === "/account"
-                  ? pathname === "/account"
-                  : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                    active
-                      ? "bg-[var(--ink)] text-[var(--cream)]"
-                      : "text-[var(--ink-soft)] hover:bg-[var(--mist)]"
-                  }`}
-                >
-                  {t(item.key)}
-                </Link>
-              );
-            })}
-          </nav>
+      <div className="grid gap-4 lg:grid-cols-[230px_1fr] lg:gap-6">
+        <aside className="h-fit rounded-2xl border border-[var(--line)] bg-white/75 p-2 lg:sticky lg:top-24 lg:p-3">
+          {/* Phones and tablets: one compact button that opens the grouped menu. */}
           <button
             type="button"
-            onClick={() => {
-              signOut();
-              router.push("/auth/login");
-            }}
-            className="mt-3 w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[var(--sale)] hover:bg-[var(--mist)]"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start lg:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="account-menu"
+            onClick={() => setMenuOpen((v) => !v)}
           >
-            {ta("signOut")}
+            {current ? <current.icon size={18} aria-hidden className="text-[var(--teal)]" /> : null}
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.65rem] font-semibold uppercase tracking-wider text-[var(--muted)]">{t("navMenu")}</span>
+              <span className="block truncate text-sm font-semibold">{current ? t(current.key) : user.name}</span>
+            </span>
+            <ChevronDown size={18} aria-hidden className={`transition ${menuOpen ? "rotate-180" : ""}`} />
           </button>
-          {user.role === "seller" ? (
-            <Link
-              href="/seller"
-              className="mt-1 block rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--teal)] hover:bg-[var(--mist)]"
-            >
-              {t("sellerDesk")}
-            </Link>
-          ) : null}
+          <div id="account-menu" className={`${menuOpen ? "block" : "hidden"} border-t border-[var(--line)] pt-2 lg:block lg:border-0 lg:pt-0`}>
+            <p className="hidden px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted)] lg:block">
+              {user.name}
+            </p>
+            <nav className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1" aria-label={t("navLabel")}>
+              {GROUPS.map((group) => (
+                <div key={group.key}>
+                  <p className="px-3 pb-1 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-[var(--gold)]">{t(group.key)}</p>
+                  <ul className="grid gap-0.5">
+                    {group.items.map((item) => {
+                      const active = item.href === current?.href;
+                      return (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            onClick={() => setMenuOpen(false)}
+                            aria-current={active ? "page" : undefined}
+                            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                              active ? "bg-[var(--ink)] text-[var(--cream)]" : "text-[var(--ink-soft)] hover:bg-[var(--mist)]"
+                            }`}
+                          >
+                            <item.icon size={16} aria-hidden className={active ? "" : "text-[var(--muted)]"} />
+                            {t(item.key)}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+            <div className="mt-3 grid gap-0.5 border-t border-[var(--line)] pt-2">
+              {user.role === "seller" ? (
+                <Link
+                  href="/seller"
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--teal)] hover:bg-[var(--mist)]"
+                >
+                  <Store size={16} aria-hidden />
+                  {t("sellerDesk")}
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  signOut();
+                  router.push("/auth/login");
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-medium text-[var(--sale)] hover:bg-[var(--mist)]"
+              >
+                <LogOut size={16} aria-hidden />
+                {ta("signOut")}
+              </button>
+            </div>
+          </div>
         </aside>
 
         <div className="min-w-0 rounded-2xl border border-[var(--line)] bg-white/80 p-5 md:p-7">

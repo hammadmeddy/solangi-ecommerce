@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useDialog } from "@/components/ui/Dialog";
 import { Link } from "@/i18n/navigation";
@@ -15,6 +15,9 @@ import { isOrderStatus } from "@/lib/order-status";
 import { ReturnRequestForm } from "./ReturnRequestForm";
 
 const STEPS = ["placed", "packed", "shipped", "delivered"] as const;
+/** Tabs from the client's spec: pending, processing, shipped, delivered, cancelled. */
+const TABS = ["all", "placed", "packed", "shipped", "delivered", "cancelled"] as const;
+type Tab = (typeof TABS)[number];
 
 export function CustomerOrders() {
   const t = useTranslations("Customer");
@@ -26,6 +29,13 @@ export function CustomerOrders() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [returningId, setReturningId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("all");
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: orders.length };
+    for (const o of orders) c[o.status] = (c[o.status] ?? 0) + 1;
+    return c;
+  }, [orders]);
+  const shown = tab === "all" ? orders : orders.filter((o) => o.status === tab);
 
   // Pick up status changes made by sellers/admin since the provider loaded.
   useEffect(() => {
@@ -64,8 +74,31 @@ export function CustomerOrders() {
         </p>
       ) : (
         <>
+          <div role="tablist" aria-label={t("ordersFilter")} className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            {TABS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  tab === k
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--cream)]"
+                    : "border-[var(--line)] bg-white text-[var(--ink-soft)] hover:bg-[var(--mist)]"
+                }`}
+              >
+                {t(`ordersTab.${k}`)} <span className="opacity-70">{counts[k] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+          {shown.length === 0 ? (
+            <p className="rounded-xl border border-[var(--line)] bg-[var(--mist)]/40 px-4 py-6 text-sm text-[var(--muted)]">
+              {t("ordersTabEmpty")}
+            </p>
+          ) : null}
           <ul className="grid gap-3">
-            {orders.map((order) => {
+            {shown.map((order) => {
               const open = openId === order.id;
               const stepIndex = STEPS.indexOf(order.status as (typeof STEPS)[number]);
               return (
@@ -82,6 +115,18 @@ export function CustomerOrders() {
                         {order.placedAt} · {order.itemCount} {t("items")} · {order.payment}
                       </p>
                       <p className="mt-1 text-sm">{order.summary}</p>
+                      {order.coinsAwarded ? (
+                        <p className="mt-1 text-xs font-semibold text-[var(--gold)]">
+                          {t("coinsEarnedShort", { coins: order.coinsAwarded })}
+                        </p>
+                      ) : order.coinsExpected ? (
+                        <p className="mt-1 text-xs font-semibold text-[var(--gold)]">
+                          {t("coinsExpectedShort", { coins: order.coinsExpected })}
+                        </p>
+                      ) : null}
+                      {order.canReturn ? (
+                        <p className="mt-1 text-xs font-semibold text-[var(--teal)]">{t("returnOpenShort", { date: order.returnUntil ?? "" })}</p>
+                      ) : null}
                     </button>
                     <div className="text-right">
                       <p className="font-semibold">{format(order.totalPkr)}</p>
@@ -168,6 +213,10 @@ export function CustomerOrders() {
                         <p className="text-xs font-semibold text-[var(--gold)]">
                           {t("coinsEarnedLine", { coins: order.coinsAwarded })}
                         </p>
+                      ) : order.coinsExpected ? (
+                        <p className="text-xs font-semibold text-[var(--gold)]">
+                          {t("coinsExpectedLine", { coins: order.coinsExpected })}
+                        </p>
                       ) : null}
                       {order.walletPaidPkr ? (
                         <p className="flex justify-between">
@@ -211,6 +260,10 @@ export function CustomerOrders() {
                             · {t("returnUntil", { date: order.returnUntil ?? "" })}
                           </p>
                         )
+                      ) : order.status === "placed" || order.status === "packed" || order.status === "shipped" ? (
+                        <p className="text-xs text-[var(--muted)]">{t("returnAfterDelivery")}</p>
+                      ) : order.status === "delivered" ? (
+                        <p className="text-xs text-[var(--muted)]">{t("returnWindowOver")}</p>
                       ) : null}
                       <Link
                         href={`/account/support?order=${order.id}`}

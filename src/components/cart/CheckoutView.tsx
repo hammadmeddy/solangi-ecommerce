@@ -11,6 +11,7 @@ import { AuthButton } from "@/components/auth/AuthField";
 import { useToast } from "@/components/ui/Toaster";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { apiGet, apiPost } from "@/lib/api-client";
+import type { CustomerCoupon } from "@/lib/customer-coupons";
 
 type AppliedCoupon = { code: string; discountPkr: number; description: string };
 
@@ -43,6 +44,14 @@ export function CheckoutView() {
       .catch(() => undefined);
   }, [user]);
 
+  const [offers, setOffers] = useState<CustomerCoupon[]>([]);
+  useEffect(() => {
+    if (!user) return;
+    apiGet<{ coupons: CustomerCoupon[] }>("/api/coupons")
+      .then((d) => setOffers(d.coupons.filter((c) => c.usesLeft > 0)))
+      .catch(() => undefined);
+  }, [user]);
+
   useEffect(() => {
     if (!user) return;
     apiGet<{ balancePkr: number }>("/api/wallet")
@@ -56,8 +65,9 @@ export function CheckoutView() {
     setCoupon(null);
   }, [basketKey]);
 
-  async function applyCoupon() {
-    const code = couponText.trim();
+  async function applyCoupon(picked?: string) {
+    const code = (picked ?? couponText).trim();
+    if (picked) setCouponText(picked);
     if (!code) return;
     setCheckingCoupon(true);
     setCouponError("");
@@ -271,6 +281,25 @@ export function CheckoutView() {
                 </button>
               )}
             </div>
+            {!coupon && offers.length ? (
+              <div className="mt-2">
+                <p className="mb-1 text-xs text-[var(--muted)]">{t("offersForYou")}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {offers.map((o) => (
+                    <button
+                      key={o.code}
+                      type="button"
+                      disabled={checkingCoupon}
+                      onClick={() => void applyCoupon(o.code)}
+                      className="rounded-full border border-dashed border-[var(--gold)] bg-[var(--cream)] px-3 py-1 text-xs font-semibold hover:bg-white disabled:opacity-50"
+                    >
+                      <span dir="ltr">{o.code}</span> · {o.kind === "percent" ? `${o.value}%` : format(o.value)}
+                      {o.minOrderPkr ? ` · ${t("offerMin", { amount: format(o.minOrderPkr) })}` : ""}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {couponError ? <p className="mt-1.5 text-xs text-[var(--sale)]">{couponError}</p> : null}
             {coupon?.description ? (
               <p className="mt-1.5 text-xs text-[var(--teal)]">{coupon.description}</p>

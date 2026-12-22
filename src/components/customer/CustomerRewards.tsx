@@ -11,6 +11,7 @@ import { EmptyState, FilterTabs, ghostBtn, inputClass, primaryBtn, StatCard, Sta
 import type { ClientCoinTxn } from "@/lib/coins";
 import type { ClientCoinWithdrawal } from "@/lib/coin-withdrawals";
 import { CustomerShell } from "./CustomerShell";
+import { useCustomer } from "@/components/providers/CustomerProvider";
 
 type Rank = {
   level: number;
@@ -79,6 +80,12 @@ export function CustomerRewards() {
   const t = useTranslations("Rewards");
   const tc = useTranslations("Customer");
   const tw = useTranslations("Wallet");
+  const { orders, refreshOrders } = useCustomer();
+  const onTheWay = orders.reduce((n, o) => n + (o.coinsAwarded ? 0 : (o.coinsExpected ?? 0)), 0);
+  const openWithCoins = orders.filter((o) => !o.coinsAwarded && (o.coinsExpected ?? 0) > 0).length;
+  useEffect(() => {
+    void refreshOrders().catch(() => undefined);
+  }, [refreshOrders]);
   const locale = useLocale();
   const { format } = useCurrency();
   const toast = useToast();
@@ -178,12 +185,17 @@ export function CustomerRewards() {
       {!data ? (
         error ? null : <PremiumLoader variant="panel" label={tc("loading")} />
       ) : (
-        <div className="grid gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           {/* 1–5: balances and rate */}
           <section className="rounded-2xl bg-[var(--ink)] p-5 text-[var(--cream)]">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">{t("available")}</p>
             <p className="font-display text-4xl font-semibold">🪙 {data.coinBalance.toLocaleString()}</p>
             <p className="mt-1 text-sm opacity-80">{t("coinsWorth", { amount: format(data.balanceValuePkr) })}</p>
+            {onTheWay > 0 ? (
+              <p className="mt-3 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[var(--gold-light)]">
+                {t("onTheWay", { coins: onTheWay.toLocaleString(), orders: openWithCoins })}
+              </p>
+            ) : null}
             <p className="mt-2 text-xs opacity-70">
               {/* Rupee amounts are shown without decimals, which would turn 0.50 into "Rs 1". */}
               {t("rate", { value: `PKR ${data.settings.coinValuePkr.toFixed(2)}` })}

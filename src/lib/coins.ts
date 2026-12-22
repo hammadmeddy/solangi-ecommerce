@@ -100,11 +100,50 @@ export async function coinSettings(tx: Prisma.TransactionClient = prisma) {
   };
 }
 
-/** Coins worth `sharePct`% of the commission on these lines. */
 /** Coins worth `sharePct`% of the commission, at `coinValuePaisa` per coin (50 = Rs 0.50). */
 export function coinsFor(commissionPkr: number, sharePct: number, coinValuePaisa: number) {
   // commission × pct/100 is the PKR share; ×100 for paisa; ÷ paisa per coin.
   return Math.max(0, Math.floor((commissionPkr * sharePct) / Math.max(1, coinValuePaisa)));
+}
+
+type CoinLine = { sellerId: string | null; productId: string | null; commissionPkr: number; pricePkr: number; qty: number };
+
+/**
+ * The PKR amount coins are a share of. Seller lines use the commission Solangi took.
+ * Solangi's own products carry no commission, so they use the margin Solangi would have
+ * charged a seller in that category (category rate, else the site default). Without this,
+ * most of the catalogue (Solangi's own stock) earned no coins at all.
+ */
+export async function coinBasePkr(lines: CoinLine[], tx: Prisma.TransactionClient = prisma) {
+  let base = 0;
+  const own = lines.filter((l) => !l.sellerId);
+  for (const l of lines) if (l.sellerId) base += l.commissionPkr;
+  if (own.length) {
+    const ids = own.map((l) => l.productId).filter((x): x is string => Boolean(x));
+    const products = ids.length
+      ? await tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, categoryId: true } })
+      : [];
+    const catIds = [...new Set(products.map((p) => p.categoryId).filter((x): x is string => Boolean(x)))];
+    const cats = catIds.length
+      ? await tx.category.findMany({ where: { id: { in: catIds } }, select: { id: true, commissionPct: true } })
+      : [];
+    const site = await tx.siteSetting.findUnique({ where: { id: "solo" }, select: { defaultCommissionPct: true } });
+    const fallback = site?.defaultCommissionPct ?? 10;
+    const catOf = new Map(products.map((p) => [p.id, p.categoryId]));
+    const pctOf = new Map(cats.map((c) => [c.id, c.commissionPct]));
+    for (const l of own) {
+      const cat = l.productId ? catOf.get(l.productId) : undefined;
+      const pct = (cat ? pctOf.get(cat) : null) ?? fallback;
+      base += Math.round((l.pricePkr * l.qty * pct) / 100);
+    }
+  }
+  return base;
+}
+
+/** Coins this order gives (or will give) once delivered. */
+export async function coinsForOrder(lines: CoinLine[], tx: Prisma.TransactionClient = prisma) {
+  const s = await coinSettings(tx);
+  return coinsFor(await coinBasePkr(lines, tx), s.coinSharePct, s.coinValuePaisa);
 }
 
 /** How many coins this order may use, and the PKR discount they give. */
@@ -202,10 +241,7 @@ export async function awardOrderCoins(orderId: string): Promise<CoinEvents> {
     if (!buyer || buyer.status === "deleted") return events;
 
     const s = await coinSettings(tx);
-    const commission = order.items
-      .filter((i) => i.sellerId)
-      .reduce((sum, i) => sum + i.commissionPkr, 0);
-    const coins = coinsFor(commission, s.coinSharePct, s.coinValuePaisa);
+    const coins = coinsFor(await coinBasePkr(order.items, tx), s.coinSharePct, s.coinValuePaisa);
     if (coins > 0) {
       // Conditional so two "delivered" clicks can't both pay.
       const claimed = await tx.order.updateMany({

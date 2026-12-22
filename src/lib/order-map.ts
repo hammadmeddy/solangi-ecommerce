@@ -22,7 +22,10 @@ export function returnDeadline(o: Pick<Order, "status" | "deliveredAt" | "update
 }
 
 /** One shape for orders across the customer, seller and admin APIs. */
-export function toClientOrder(o: OrderWithItems, opts: { returnWindowDays?: number } = {}) {
+export function toClientOrder(
+  o: OrderWithItems,
+  opts: { returnWindowDays?: number; coinsExpected?: number } = {},
+) {
   const latestReturn = o.returns?.length
     ? [...o.returns].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
     : null;
@@ -46,6 +49,8 @@ export function toClientOrder(o: OrderWithItems, opts: { returnWindowDays?: numb
     coinsRedeemed: o.coinsRedeemed,
     coinDiscountPkr: o.coinDiscountPkr,
     coinsAwarded: o.coinsAwarded,
+    /** Coins the buyer will get when this order is delivered (open orders only) */
+    coinsExpected: opts.coinsExpected ?? 0,
     /** What the rider collects in cash */
     codDuePkr: o.totalPkr - o.walletPaidPkr,
     deliveredAt: o.deliveredAt?.toISOString() ?? null,

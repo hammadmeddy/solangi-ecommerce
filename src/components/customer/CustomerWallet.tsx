@@ -80,7 +80,7 @@ export function CustomerWallet() {
       {!data ? (
         error ? null : <PremiumLoader variant="panel" label={tc("loading")} />
       ) : (
-        <div className="grid gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           <section className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-[var(--ink)] p-5 text-[var(--cream)]">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">{t("balance")}</p>
@@ -108,6 +108,26 @@ export function CustomerWallet() {
               {t("withdrawMin", { amount: format(data.minWithdrawalPkr) })}
             </p>
           ) : null}
+
+          <section className="grid gap-3 rounded-xl border border-[var(--line)] bg-[var(--mist)]/40 p-4 text-sm sm:grid-cols-2">
+            <div>
+              <h2 className="font-display text-base font-semibold">{t("howInTitle")}</h2>
+              <ul className="mt-1.5 grid list-disc gap-1 ps-5">
+                <li>{t("howIn1")}</li>
+                <li>{t("howIn2")}</li>
+                <li>{t("howIn3")}</li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold">{t("howOutTitle")}</h2>
+              <ul className="mt-1.5 grid list-disc gap-1 ps-5">
+                <li>{t("howOut1")}</li>
+                <li>{t("howOut2", { amount: format(data.minWithdrawalPkr) })}</li>
+              </ul>
+            </div>
+            <p className="text-xs text-[var(--muted)] sm:col-span-2">{t("noTopUp")}</p>
+          </section>
+
 
           {withdrawing ? (
             <form onSubmit={submit} className="grid gap-3 rounded-xl border border-[var(--line)] bg-white/80 p-4">

@@ -24,6 +24,7 @@ export const couponBase = z.object({
     usageLimit: z.number().int().positive().nullable().optional(),
     perUserLimit: z.number().int().positive().default(1),
     active: z.boolean().default(true),
+    showToCustomers: z.boolean().default(false),
     description: z.string().trim().max(160).default(""),
 });
 
@@ -48,6 +49,7 @@ export function toClientCoupon(c: Coupon) {
     perUserLimit: c.perUserLimit,
     usedCount: c.usedCount,
     active: c.active,
+    showToCustomers: c.showToCustomers,
     description: c.description,
     createdAt: c.createdAt.toISOString(),
   };

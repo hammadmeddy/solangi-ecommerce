@@ -439,6 +439,8 @@ model Coupon {
   perUserLimit   Int       @default(1)
   usedCount      Int       @default(0)
   active         Boolean   @default(true)
+  /// Listed to signed-in customers under "My coupons" and at checkout
+  showToCustomers Boolean  @default(false)
   description    String    @default("")
   createdAt      DateTime  @default(now())
 }
