@@ -2519,7 +2519,7 @@
     "views": "Views",
     "viewsNote": "Views are counted since the product was listed, not only for these dates.",
     "customers": "Customers",
-    "customersLine": "{total} customers: {fresh} new, {returning} returning",
+    "customersLine": "{total, plural, one {# customer} other {# customers}}: {fresh} new, {returning} returning",
     "topCities": "Top cities",
     "download": "Download",
     "csv_orders": "Orders (CSV)",
@@ -2606,7 +2606,7 @@
     },
     "nProducts": "{n, plural, one {# product} other {# products}}",
     "limitLine": "{sold} of {limit} sold",
-    "results": "{clicks} visits · {orders} orders · {units} units · {sales}",
+    "results": "{clicks, plural, one {# visit} other {# visits}} · {orders, plural, one {# order} other {# orders}} · {units, plural, one {# unit} other {# units}} · {sales}",
     "discountGiven": "{amount} discount given",
     "newCoupon": "New coupon",
     "couponHow": "Works only on your products. You pay for the discount: it comes off your sale before commission.",
@@ -2826,6 +2826,7 @@
     "askCancelDeclined": "Your cancellation request wasn't accepted. The order continues.",
     "yourNote": "Your instructions",
     "orderNote": "Instructions for the seller or rider (optional)",
-    "orderNotePh": "e.g. Call before you come"
+    "orderNotePh": "e.g. Call before you come",
+    "afterCoupon": "after your {amount} coupon"
   }
 }

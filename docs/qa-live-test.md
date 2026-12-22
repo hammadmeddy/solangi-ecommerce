@@ -179,9 +179,9 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 3. Open https://solangiecommerce.com/en/seller. Save the store name and city, then refresh: they stick.
 4. Create a listing with a photo, price and stock. It goes to **Admin → Listing review** and isn't on the shop until approved. Approve it: it appears on the shop, and the seller gets an email.
 5. Edit the price: the change goes back to review. A stock-only change stays live.
-6. Customer A orders the seller's product. Seller → Orders shows it. The buyer's address only appears after the seller marks it Packed. Mark it Shipped with a courier and tracking number: Customer A sees the tracking.
-7. Seller → Earnings shows the commission rate for each category. Commission follows the product's category (for example Fashion 30%, Computers 12%) unless the admin set a rate for this seller.
-8. After delivery, the order counts in Earnings. Admin → Payouts shows what's owed (delivered sales minus commission minus payouts). Record a payout with a test note and mark it paid. The amount owed goes down. No money is sent.
+6. Customer A orders the seller's product. Seller → Orders shows it. The buyer's address and phone only appear after the seller presses **Accept**. Pack it, then mark it Shipped with a courier and tracking number: Customer A sees the tracking.
+7. Seller → Wallet → Sales and commission shows the commission taken for each category. Commission follows the product's category (for example Fashion 30%, Computers 12%) unless the admin set a rate for this seller.
+8. After delivery, the money shows in Seller → Wallet as **On hold** until the return time ends, then as **Available now**.
 9. Delete the listing. The shop no longer shows it.
 10. Customer A opens https://solangiecommerce.com/en/seller and is sent to their account. A suspended seller loses access straight away.
 
@@ -195,6 +195,21 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 6. As a customer, change the quantity on the product page: the price follows the table. The cart, checkout and order show the same price.
 7. Seller → **Listings → Import from a file**: download the template, add a row with a mistake and one without. The check explains the mistake; only the good row is imported.
 8. Admin → **Seller types & models → Commission by marketplace model**: set a rate; the next order in that model uses it.
+
+### Orders, money, reports, ranks and marketing
+
+1. Place an order with products from two sellers. Each seller sees only their own items and total. Before accepting, the address and phone are hidden.
+2. As one seller, **Decline** one item with a reason: the customer's total goes down and the stock comes back. The rest of the order carries on.
+3. Accept, put on hold, continue, pack, ready, ship, out for delivery, delivery failed: **History** lists every step. A private note never shows to the customer. Open the invoice, packing slip and address label.
+4. As the customer, before anyone accepts: **Cancel order** works. After a seller accepts, it becomes **Ask to cancel**: the seller (or the admin, when two sellers are involved) says yes or no.
+5. Ask for a return and choose refund or replacement. Seller → **Returns**: accept or dispute it with a message and photo. Admin → Returns shows the seller's side and makes the decision. When the item is back, the seller records whether it can be sold again; if so, the stock goes up.
+6. Seller → **Wallet → Payment accounts**: add an account (it asks for the password). Admin → Payouts → **Accounts to check**: approve it. Then the seller can withdraw. A second withdrawal is refused while one is open.
+7. Admin → **Payouts**: move the withdrawal along and mark it paid with a reference. The seller can open the receipt. No money is sent by the site. **Money came back** returns the amount to the seller.
+8. Seller → **Reports**: change the dates and product. Point at a bar for its value; "Show as a table" lists the same numbers. Download a CSV and open it in Excel.
+9. Seller → **Marketing**: start a flash sale (up to 3 days): the price drops at once, with a countdown on the product page. End it: the price goes back. Make a coupon and use it at checkout: it only lowers that seller's products, and the seller pays for it. A home-page banner appears only after Admin → **Seller marketing** approves it.
+10. Seller → **Rank and rewards** shows progress. When a target is reached, Admin → **Seller ranks** approves the reward; money goes to the seller's wallet and the certificate opens.
+11. Admin → **Messages to sellers**: send one to a single seller; only they get it. Seller → Support: send a request with a priority and picture; Admin → Support assigns, answers and solves it.
+12. Seller → **Settings → Start vacation**: customers see the notice and can't order. End it: ordering works again. Admin → Settings can switch off coupons, campaigns, vacation or withdrawals for every seller.
 
 ## 15. Admin — everything else
 
@@ -255,4 +270,8 @@ SBI Coins and ranks are built, but they live under My SBI Coins (step 13), not o
 - Emails in Urdu (in-app alerts follow the site language; emails are English)
 - Product variations (size, colour), delivery charges at checkout, price quotes and a booking calendar for services
 - Uploading video files (sellers add a link), Excel files (CSV only) and photos in bulk import
+- SMS, WhatsApp and phone push alerts for sellers, and live chat
+- Buy-one-get-one, bundles, free-delivery offers and paid placements
+- Automatic courier booking and tracking (the seller types the tracking number), return pickup tracking and video evidence
+- Extra staff logins with their own permissions
 - Stock movement history, date-range listing reports, and business-buyer records and inquiries

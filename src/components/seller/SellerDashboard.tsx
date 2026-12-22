@@ -134,7 +134,7 @@ export function SellerDashboard() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold">{format(order.totalPkr)}</p>
+                    <p className="font-semibold">{format(order.totalPkr - order.offPkr)}</p>
                     <p className="text-xs uppercase tracking-wide text-[var(--teal)]">
                       {tc(`status.${order.status}`)}
                     </p>

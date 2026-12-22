@@ -99,7 +99,8 @@ export function SellerOrderCard({ order: o, picked, onPick }: { order: SellerOrd
           ) : null}
         </div>
         <div className="text-end">
-          <p className="font-semibold">{format(o.totalPkr)}</p>
+          <p className="font-semibold">{format(o.totalPkr - o.offPkr)}</p>
+          {o.offPkr ? <p className="text-xs text-[var(--muted)]">{to("afterCoupon", { amount: format(o.offPkr) })}</p> : null}
           <p className="text-xs text-[var(--muted)]">
             {t("youEarn")} {format(o.netPkr)}
           </p>

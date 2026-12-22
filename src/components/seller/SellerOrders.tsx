@@ -75,7 +75,7 @@ function Orders() {
         (!until || o.placedAt <= until),
     )
     .sort((a, b) =>
-      sort === "value" ? b.totalPkr - a.totalPkr : sort === "oldest" ? a.placedTime.localeCompare(b.placedTime) : b.placedTime.localeCompare(a.placedTime),
+      sort === "value" ? b.totalPkr - b.offPkr - (a.totalPkr - a.offPkr) : sort === "oldest" ? a.placedTime.localeCompare(b.placedTime) : b.placedTime.localeCompare(a.placedTime),
     );
   const chosen = visible.filter((o) => picked.includes(o.id));
   const overdue = orders.filter(isOverdue).length;
@@ -159,7 +159,7 @@ function Orders() {
         </label>
       </div>
       <p className="mb-3 text-sm text-[var(--muted)]">
-        {to("orderSummary", { n: visible.length, amount: format(visible.reduce((n, o) => n + o.totalPkr, 0)) })} · {to("ordersFlow")}
+        {to("orderSummary", { n: visible.length, amount: format(visible.reduce((n, o) => n + o.totalPkr - o.offPkr, 0)) })} · {to("ordersFlow")}
       </p>
       {chosen.length ? (
         <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--teal)] bg-white px-3 py-2 text-sm shadow-sm">

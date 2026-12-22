@@ -131,7 +131,7 @@ export function FilterTabs<T extends string>({
           }`}
         >
           {o.label}
-          {o.count ? <span className="ml-1.5 opacity-70">{o.count}</span> : null}
+          {o.count ? <span className="ms-1.5 opacity-70">{o.count}</span> : null}
         </button>
       ))}
     </div>
