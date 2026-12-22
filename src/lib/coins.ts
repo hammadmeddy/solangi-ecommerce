@@ -3,8 +3,9 @@ import { prisma } from "@/lib/db";
 
 /**
  * SBI Coins. A buyer earns coins worth a share (default 20%) of the
- * commission Solangi makes on their delivered order. Lifetime coins decide the
- * IMDAD FIVE rank; reaching a rank pays its reward into the wallet once.
+ * commission Solangi makes on their delivered order. Coins earned since the last
+ * IMDAD FIVE rank decide the next one: the count starts again from zero at each
+ * rank, and each rank's reward is given once. Coins to spend are never touched by this.
  * Coins can also be spent at checkout.
  *
  * Like the wallet, the balance only changes here, together with a ledger row.
@@ -23,7 +24,7 @@ export type CoinKind =
   | "withdrawal"
   | "withdrawal_reversal";
 
-/** Kinds that count toward (or are taken off) lifetime coins, and so the rank. */
+/** Kinds that count toward (or are taken off) coins earned, and so the rank. */
 const LIFETIME: Partial<Record<CoinKind, 1 | -1>> = {
   earned: 1,
   referral: 1,
@@ -170,21 +171,50 @@ export function coinsToPkr(coins: number, coinValuePaisa: number) {
 
 export type RankUp = { userId: string; level: number; name: string; rewardPkr: number; gift: string };
 
+type RankUser = { coinsEarnedTotal: number; rankLevel: number; rankStartCoins: number | null };
+
+/**
+ * Coins earned in total when counting for the next rank began. Customers who reached their
+ * rank before the count restarted at each rank did so at that level's old all-time target.
+ */
+export function rankStart(user: RankUser, levels: { level: number; coinsRequired: number }[]) {
+  return user.rankStartCoins ?? levels.find((l) => l.level === user.rankLevel)?.coinsRequired ?? 0;
+}
+
+/** Fixes the starting point of customers from before the restart, before targets are edited. */
+export async function fixRankStarts(tx: Prisma.TransactionClient) {
+  for (const l of await tx.rankLevel.findMany({ select: { level: true, coinsRequired: true } })) {
+    await tx.user.updateMany({ where: { rankLevel: l.level, rankStartCoins: null }, data: { rankStartCoins: l.coinsRequired } });
+  }
+}
+
 /**
  * Upgrades the rank automatically for every level newly reached, and records
  * its reward (cash and/or gift) as pending for the admin to approve.
- * Each level is granted once per customer.
+ * Each level is granted once per customer. Coins above a target count toward the next one.
  */
 export async function checkRankUp(tx: Prisma.TransactionClient, userId: string): Promise<RankUp[]> {
   const user = await tx.user.findUnique({
     where: { id: userId },
-    select: { coinsEarnedTotal: true, rankLevel: true },
+    select: { coinsEarnedTotal: true, rankLevel: true, rankStartCoins: true },
   });
   if (!user) return [];
-  const reached = await tx.rankLevel.findMany({
-    where: { active: true, level: { gt: user.rankLevel }, coinsRequired: { lte: user.coinsEarnedTotal } },
-    orderBy: { level: "asc" },
+  const levels = await tx.rankLevel.findMany({ orderBy: { level: "asc" } });
+  let start = rankStart(user, levels);
+  const reached: typeof levels = [];
+  for (const l of levels) {
+    if (!l.active || l.level <= user.rankLevel) continue;
+    if (user.coinsEarnedTotal - start < l.coinsRequired) break;
+    start += l.coinsRequired;
+    reached.push(l);
+  }
+  if (!reached.length) return [];
+  // Conditional, so two orders delivered at the same moment can't both move the rank.
+  const moved = await tx.user.updateMany({
+    where: { id: userId, rankLevel: user.rankLevel },
+    data: { rankLevel: reached[reached.length - 1].level, rankStartCoins: start },
   });
+  if (!moved.count) return [];
   const ups: RankUp[] = [];
   for (const r of reached) {
     const already = await tx.rewardGrant.findUnique({ where: { userId_level: { userId, level: r.level } } });
@@ -201,12 +231,6 @@ export async function checkRankUp(tx: Prisma.TransactionClient, userId: string):
       },
     });
     ups.push({ userId, level: r.level, name: r.name, rewardPkr: r.rewardPkr, gift: r.giftReward });
-  }
-  if (reached.length) {
-    await tx.user.update({
-      where: { id: userId },
-      data: { rankLevel: Math.max(...reached.map((r) => r.level)) },
-    });
   }
   return ups;
 }

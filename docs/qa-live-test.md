@@ -167,10 +167,10 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 2. My SBI Coins shows: available, lifetime and redeemed coins, the value in PKR, "1 coin = PKR 0.50", the Earned / Redeemed / By order tabs, and a statement you can download as CSV.
 3. At checkout, "Use N SBI Coins" pays up to 50% of the order (after the coupon). Cancel that order: the coins come back.
 4. Approve a return on an order that earned coins (step 10). Those coins are taken back. If the return is then rejected, they come back.
-5. **Rank and reward:** Admin → SBI Coins & ranks → Members, add enough coins to Customer A to pass the first rank (INNOVA, 10,000 lifetime coins). Customer A's rank goes up, and a **pending** reward appears under Reward distribution. No cash is paid yet.
+5. **Rank and reward:** Admin → SBI Coins & ranks → Members, add enough coins to Customer A to pass the first rank (INNOVA, 10,000 coins). Customer A's rank goes up, the count for the next rank starts again from zero (extra coins carry over), and the coins to spend stay the same, and a **pending** reward appears under Reward distribution. No cash is paid yet.
 6. Approve the reward. The cash reward lands in Customer A's wallet. If the rank also has a gift, the reward stays Approved until you click Gift delivered. Rejecting a reward needs a reason and keeps the rank.
-7. **Cash out:** Customer A requests a coin cash-out of at least 1,000 coins. The coins are held at once. Admin → Coin cash-outs: approve, then complete it with a test reference, or reject it (the coins come back). Customer A gets an alert at each step. Cashing out never lowers lifetime coins or the rank.
-8. Admin → SBI Coins & ranks → Rules: the share %, coin value, maximum % per order and referral coins can be changed. The rank editor only accepts targets that go up from level to level.
+7. **Cash out:** Customer A requests a coin cash-out of at least 1,000 coins. The coins are held at once. Admin → Coin cash-outs: approve, then complete it with a test reference, or reject it (the coins come back). Customer A gets an alert at each step. Cashing out never lowers total coins or the rank.
+8. Admin → SBI Coins & ranks → Rules: the share %, coin value, maximum % per order and referral coins can be changed. Each rank's target is the number of new coins needed after the rank before it.
 
 ## 14. Seller
 
@@ -230,7 +230,7 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 
 ## 16. Customer account settings
 
-1. Account → Profile: change the name and refresh: it sticks. Mobile and email are shown but changed only under Settings & security.
+1. Account → Profile: change the name and refresh: it sticks. Add a photo, occupation, gender, date of birth and CNIC (13 digits). The photo also shows in the side menu. Copy the Account ID (SC-…) and find the customer with it under Admin → People; the admin sees the CNIC partly hidden. Mobile and email are shown but changed only under Settings & security.
 2. Account → Notifications: alerts are listed, and the bell's unread count goes down once you've read them.
 3. Account → Settings & security → **Sign-in details**:
    - Change password: needs the current password. Other devices are signed out; this one stays signed in.
@@ -240,6 +240,13 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 5. **Active devices:** sign in as Customer A in a second browser. The first browser lists both, with "This device" on one. Sign out the other one: that browser is signed out at once. "Sign out all other devices" does the same for all of them.
 6. **Sign-in history** lists recent sign-ins with the device, and how (password, sign-up, password + code).
 7. Delete account (use a spare account with no wallet money and no order on the way). It's deleted, and the same phone number can register again.
+
+### Addresses, membership and offers
+
+1. Account → Addresses: add a Home address and a Billing address, with district, province and a 5-digit postal code. At checkout, the billing address is already chosen under "Billing address"; it shows on the order for the customer and the admin.
+2. Account → **Membership** shows the member card, current rank, next target, rank rewards and rewards history. **Open certificate** appears once the admin approves the rank's reward.
+3. Admin → **Messages and offers**: send an offer to "All customers". **This goes to every real customer at once and can't be taken back**, so on the live site send only a real offer. It appears under Account → Notifications → Offers; only customers who turned on offer emails also get an email.
+4. Account → Notifications: the tabs Orders, Payments, SBI Coins, Rank and Offers each show only their own alerts.
 
 ## 17. Holding pages
 

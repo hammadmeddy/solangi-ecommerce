@@ -6,9 +6,40 @@ export type CustomerAddress = {
   line1: string;
   line2?: string;
   city: string;
+  district?: string;
   province: string;
+  postalCode?: string;
+  type?: AddressType;
   isDefault: boolean;
 };
+
+export const ADDRESS_TYPES = ["home", "office", "shipping", "billing", "other"] as const;
+export type AddressType = (typeof ADDRESS_TYPES)[number];
+
+export const PROVINCES = ["Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan", "Islamabad", "Gilgit-Baltistan", "Azad Jammu & Kashmir"] as const;
+
+/**
+ * One-line address for an order. It always ends "…, City, Province [postcode]":
+ * the seller screens read the city from its second-to-last part.
+ */
+export function addressText(a: CustomerAddress) {
+  const district = a.district?.trim();
+  return [
+    a.fullName,
+    a.line1,
+    a.line2,
+    district && district.toLowerCase() !== a.city.trim().toLowerCase() ? `District ${district}` : "",
+    // A comma inside the city would shift the parts.
+    a.city.replace(/,/g, " "),
+    [a.province.trim() || "Pakistan", a.postalCode?.trim()].filter(Boolean).join(" ").replace(/,/g, " "),
+  ]
+    .map((p) => p?.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The number a customer quotes to support. Made from the account's own id, so it never changes. */
+export const accountId = (userId: string) => `SC-${userId.slice(-8).toUpperCase()}`;
 
 export type OrderStatus = "placed" | "packed" | "shipped" | "delivered" | "cancelled";
 

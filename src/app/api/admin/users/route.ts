@@ -15,6 +15,9 @@ export async function GET(req: Request) {
   const role = url.searchParams.get("role") ?? "";
   const status = url.searchParams.get("status") ?? "";
 
+  // The account ID a customer reads out, e.g. SC-7K2QX9AB
+  const code = /^SC-?([a-z0-9]{8})$/i.exec(q)?.[1].toLowerCase();
+
   const users = await prisma.user.findMany({
     where: {
       ...(["customer", "seller", "admin"].includes(role) ? { role } : {}),
@@ -25,6 +28,7 @@ export async function GET(req: Request) {
               { name: { contains: q } },
               { phone: { contains: q } },
               { email: { contains: q } },
+              ...(code ? [{ id: { endsWith: code } }] : []),
             ],
           }
         : {}),

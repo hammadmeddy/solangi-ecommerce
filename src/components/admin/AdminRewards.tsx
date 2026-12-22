@@ -41,11 +41,12 @@ type Snapshot = {
     membersByLevel: Record<string, number>;
   };
 };
-type Member = { id: string; name: string; phone: string; email: string | null; coinBalance: number; coinsEarnedTotal: number; rankLevel: number; referralCode: string | null };
+type Member = { id: string; name: string; phone: string; email: string | null; coinBalance: number; coinsEarnedTotal: number; rankLevel: number; rankCoins?: number; referralCode: string | null };
 type Tab = "rules" | "members" | "distribution" | "cashouts" | "transactions";
 
 export function AdminRewards() {
   const t = useTranslations("Admin");
+  const tm = useTranslations("Member");
   const tr = useTranslations("Rewards");
   const { format } = useCurrency();
   const toast = useToast();
@@ -267,6 +268,7 @@ export function AdminRewards() {
               </h2>
               <p className="text-sm">
                 🪙 <strong>{selected.coinBalance.toLocaleString()}</strong> · {t("lifetimeShort", { n: selected.coinsEarnedTotal.toLocaleString() })} · {rankName(selected.rankLevel)}
+                {selected.rankCoins != null ? ` · ${tm("towardNext", { n: Math.max(0, selected.rankCoins).toLocaleString() })}` : ""}
               </p>
             </div>
             <form onSubmit={submitAdjust} className="grid gap-2 rounded-xl border border-[var(--line)] bg-white/80 p-3 sm:grid-cols-[auto_8rem_1fr_auto] sm:items-end">

@@ -2,17 +2,20 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
+import { isNoteGroup, NOTE_GROUPS } from "@/lib/notification-groups";
 
 export async function GET(req: Request) {
   const session = await getActiveSession();
   if (!session) return jsonError("Sign in required", 401);
   const url = new URL(req.url);
   const before = new Date(url.searchParams.get("before") ?? "");
+  const group = url.searchParams.get("group");
   const [rows, unread] = await Promise.all([
     prisma.notification.findMany({
       where: {
         userId: session.sub,
         ...(url.searchParams.get("unread") === "1" ? { readAt: null } : {}),
+        ...(isNoteGroup(group) ? { type: { in: [...NOTE_GROUPS[group]] } } : {}),
         ...(Number.isNaN(before.getTime()) ? {} : { createdAt: { lt: before } }),
       },
       orderBy: { createdAt: "desc" },

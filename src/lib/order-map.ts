@@ -46,6 +46,7 @@ export function toClientOrder(
     summary: o.summary,
     payment: o.payment,
     addressLabel: o.addressLabel,
+    billingLabel: o.billingLabel,
     customerName: o.customerName,
     phone: o.phone,
     couponCode: o.couponCode,

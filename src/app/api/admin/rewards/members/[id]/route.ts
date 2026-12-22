@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
-import { checkRankUp, CoinError, postCoins, toClientCoinTxn } from "@/lib/coins";
+import { checkRankUp, CoinError, postCoins, rankStart, toClientCoinTxn } from "@/lib/coins";
 import { notifyCoinEvents } from "@/lib/notify";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -13,15 +13,16 @@ export async function GET(_req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, name: true, phone: true, coinBalance: true, coinsEarnedTotal: true, rankLevel: true },
+    select: { id: true, name: true, phone: true, coinBalance: true, coinsEarnedTotal: true, rankLevel: true, rankStartCoins: true },
   });
   if (!user) return jsonError("User not found", 404);
-  const [txns, grants] = await Promise.all([
+  const [levels, txns, grants] = await Promise.all([
+    prisma.rankLevel.findMany(),
     prisma.coinTransaction.findMany({ where: { userId: id }, orderBy: { createdAt: "desc" }, take: 200 }),
     prisma.rewardGrant.findMany({ where: { userId: id }, orderBy: { createdAt: "desc" } }),
   ]);
   return jsonOk({
-    user,
+    user: { ...user, rankCoins: user.coinsEarnedTotal - rankStart(user, levels) },
     transactions: txns.map(toClientCoinTxn),
     rewards: grants.map((g) => ({
       id: g.id,

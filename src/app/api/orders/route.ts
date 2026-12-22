@@ -18,6 +18,8 @@ import { CoinError, coinSettings, postCoins, redeemable } from "@/lib/coins";
 // client only says which products, how many, and where to deliver.
 const placeSchema = z.object({
   addressLabel: z.string().min(3).max(240),
+  /** Only when the bill goes to another address */
+  billingLabel: z.string().max(240).optional(),
   customerName: z.string().max(80).optional(),
   phone: z.string().max(20).optional(),
   payment: z.literal("COD").optional(),
@@ -74,8 +76,8 @@ export async function POST(req: Request) {
   if (!parsed.success) return jsonError("Invalid order payload", 400);
 
   // The column holds 191 characters: say so instead of failing while saving.
-  if (parsed.data.addressLabel.length > 190) {
-    return jsonError("The delivery address is too long. Shorten it in your address book and try again.", 400);
+  if (parsed.data.addressLabel.length > 190 || (parsed.data.billingLabel?.length ?? 0) > 190) {
+    return jsonError("This address is too long. Shorten it in your address book and try again.", 400);
   }
 
   // Merge repeated products into one line.
@@ -240,6 +242,7 @@ export async function POST(req: Request) {
           coinsRedeemed,
           coinDiscountPkr,
           addressLabel: parsed.data.addressLabel,
+          billingLabel: parsed.data.billingLabel?.trim() ?? "",
           customerNote: parsed.data.note ?? "",
           events: { create: { action: "placed", actorRole: "customer", actorId: session?.sub } },
           customerName: parsed.data.customerName || session?.name,

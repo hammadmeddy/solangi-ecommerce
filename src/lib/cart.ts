@@ -18,6 +18,7 @@ export type PlacedOrder = {
   summary: string;
   payment: "COD" | string;
   addressLabel: string;
+  billingLabel?: string;
   customerName?: string | null;
   phone?: string | null;
   createdAt?: string;

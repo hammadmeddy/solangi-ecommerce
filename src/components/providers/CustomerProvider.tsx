@@ -19,7 +19,7 @@ import type { AuthUser } from "@/lib/auth";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { useAuth } from "./AuthProvider";
 
-type ProfileInput = { name: string; city: string };
+type ProfileInput = { name: string; city: string; occupation?: string; gender?: string; birthDate?: string; cnic?: string };
 
 type CustomerContextValue = {
   ready: boolean;
@@ -124,6 +124,10 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     }
 
     setReady(false);
+    // Signing in doesn't return the picture; only opening the site signed in does.
+    void apiGet<{ profile: { avatarAt?: number } }>("/api/account/profile")
+      .then((d) => !cancelled && updateUser({ avatarAt: d.profile.avatarAt }))
+      .catch(() => undefined);
     void (async () => {
       const [addressRes, wishRes, orderRes] = await Promise.allSettled([
         apiGet<{ addresses: CustomerAddress[] }>("/api/account/addresses"),
@@ -145,7 +149,7 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, updateUser]);
 
   const saveProfile = useCallback(
     async (input: ProfileInput) => {

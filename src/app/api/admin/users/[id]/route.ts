@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
+import { accountId } from "@/lib/customer";
 import { toClientOrder } from "@/lib/order-map";
 import { ensureStoreFor } from "@/lib/seller-store";
 import { notifyStoreDecision, type EmailResult } from "@/lib/decision-mail";
@@ -24,6 +25,7 @@ export async function GET(_req: Request, { params }: Params) {
     where: { id },
     include: {
       store: true,
+      avatar: { select: { updatedAt: true } },
       addresses: true,
       orders: { include: { items: true }, orderBy: { createdAt: "desc" }, take: 20 },
     },
@@ -39,6 +41,13 @@ export async function GET(_req: Request, { params }: Params) {
       role: user.role,
       status: user.status,
       city: user.city,
+      accountId: accountId(user.id),
+      occupation: user.occupation,
+      gender: user.gender,
+      birthDate: user.birthDate,
+      // The middle is hidden: enough to compare with a card, not to copy it.
+      cnic: user.cnic ? user.cnic.replace(/-\d{7}-/, "-•••••••-") : null,
+      avatarAt: user.avatar?.updatedAt.getTime() ?? null,
       createdAt: user.createdAt.toISOString(),
       store: user.store,
       addresses: user.addresses,

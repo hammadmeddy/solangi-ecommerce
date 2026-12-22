@@ -4,14 +4,16 @@ import { FormEvent, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useCustomer } from "@/components/providers/CustomerProvider";
-import type { CustomerAddress } from "@/lib/customer";
+import { ADDRESS_TYPES, PROVINCES, type AddressType, type CustomerAddress } from "@/lib/customer";
 import { AuthButton, AuthField } from "@/components/auth/AuthField";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { useToast } from "@/components/ui/Toaster";
+import { fieldClass } from "./CustomerProfile";
 import { CustomerShell } from "./CustomerShell";
 
 export function CustomerAddresses() {
   const t = useTranslations("Customer");
+  const tm = useTranslations("Member");
   const { user } = useAuth();
   const { addresses, saveAddress, removeAddress, ready } = useCustomer();
   const [editing, setEditing] = useState<CustomerAddress | null>(null);
@@ -22,15 +24,25 @@ export function CustomerAddresses() {
   function startNew() {
     setEditing({
       id: `addr-${Date.now()}`,
-      label: "Home",
+      label: tm("types.home"),
+      type: "home",
       fullName: user?.name ?? "",
       phone: user?.phone ?? "",
       line1: "",
       line2: "",
-      city: "",
+      city: user?.city ?? "",
+      district: "",
       province: "",
+      postalCode: "",
       isDefault: addresses.length === 0,
     });
+  }
+
+  /** The label follows the type until the customer writes their own. */
+  function setType(type: AddressType) {
+    if (!editing) return;
+    const own = editing.label.trim() !== "" && !ADDRESS_TYPES.some((x) => tm(`types.${x}`) === editing.label);
+    setEditing({ ...editing, type, label: own ? editing.label : tm(`types.${type}`) });
   }
 
   function onSubmit(e: FormEvent) {
@@ -66,8 +78,9 @@ export function CustomerAddresses() {
                   <div>
                     <p className="font-semibold">
                       {addr.label}
+                      {addr.type && tm(`types.${addr.type}`) !== addr.label ? <span className="ms-2 text-xs font-normal text-[var(--muted)]">{tm(`types.${addr.type}`)}</span> : null}
                       {addr.isDefault ? (
-                        <span className="ml-2 rounded-full bg-[var(--teal-soft)] px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-[var(--teal)]">
+                        <span className="ms-2 rounded-full bg-[var(--teal-soft)] px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-[var(--teal)]">
                           {t("default")}
                         </span>
                       ) : null}
@@ -78,7 +91,7 @@ export function CustomerAddresses() {
                       {addr.line1}
                       {addr.line2 ? `, ${addr.line2}` : ""}
                       <br />
-                      {addr.city}, {addr.province}
+                      {[addr.district && addr.district.trim().toLowerCase() !== addr.city.trim().toLowerCase() ? tm("districtOf", { name: addr.district }) : "", addr.city, [addr.province, addr.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -109,8 +122,19 @@ export function CustomerAddresses() {
           {editing ? (
             <form className="grid max-w-xl gap-3 rounded-xl border border-[var(--line)] bg-white p-4" onSubmit={onSubmit}>
               <h3 className="font-display text-lg font-semibold">{t("editAddress")}</h3>
+              <AuthField label={tm("addressType")}>
+                <select value={editing.type ?? "shipping"} onChange={(e) => setType(e.target.value as AddressType)} className={fieldClass}>
+                  {ADDRESS_TYPES.map((x) => (
+                    <option key={x} value={x}>
+                      {tm(`types.${x}`)}
+                    </option>
+                  ))}
+                </select>
+              </AuthField>
               <AuthField
                 label={t("label")}
+                required
+                maxLength={40}
                 value={editing.label}
                 onChange={(e) => setEditing({ ...editing, label: e.target.value })}
               />
@@ -142,11 +166,20 @@ export function CustomerAddresses() {
                   onChange={(e) => setEditing({ ...editing, city: e.target.value })}
                   required
                 />
-                <AuthField
-                  label={t("province")}
-                  value={editing.province}
-                  onChange={(e) => setEditing({ ...editing, province: e.target.value })}
-                />
+                <AuthField label={tm("district")} value={editing.district ?? ""} maxLength={80} onChange={(e) => setEditing({ ...editing, district: e.target.value })} />
+                <AuthField label={t("province")}>
+                  <select required value={editing.province} onChange={(e) => setEditing({ ...editing, province: e.target.value })} className={fieldClass}>
+                    <option value="">{tm("choose")}</option>
+                    {/* An older address may have a province typed by hand */}
+                    {editing.province && !(PROVINCES as readonly string[]).includes(editing.province) ? <option value={editing.province}>{editing.province}</option> : null}
+                    {PROVINCES.map((x) => (
+                      <option key={x} value={x}>
+                        {tm(`provinces.${x}`)}
+                      </option>
+                    ))}
+                  </select>
+                </AuthField>
+                <AuthField label={tm("postalCode")} value={editing.postalCode ?? ""} inputMode="numeric" pattern="[0-9]{5}" title={tm("postalHint")} maxLength={5} placeholder="79200" onChange={(e) => setEditing({ ...editing, postalCode: e.target.value })} />
               </div>
               <label className="flex items-center gap-2 text-sm">
                 <input

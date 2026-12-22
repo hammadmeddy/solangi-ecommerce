@@ -18,6 +18,7 @@ import { UiDropdown } from "@/components/ui/UiDropdown";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
+import { Avatar } from "@/components/ui/Avatar";
 import { useToast } from "@/components/ui/Toaster";
 import { AdminAddAdmin } from "./AdminAccessPanels";
 import type { PlacedOrder } from "@/lib/cart";
@@ -36,7 +37,13 @@ type AdminUser = {
 };
 
 type UserDetail = AdminUser & {
-  addresses: { id: string; label: string; line1: string; city: string }[];
+  accountId: string;
+  occupation: string | null;
+  gender: "male" | "female" | "other" | null;
+  birthDate: string | null;
+  cnic: string | null;
+  avatarAt: number | null;
+  addresses: { id: string; label: string; line1: string; city: string; district: string; province: string; postalCode: string }[];
   orders: PlacedOrder[];
 };
 
@@ -45,6 +52,7 @@ type RoleFilter = "" | "customer" | "seller" | "admin" | "suspended";
 export function AdminUsers() {
   const t = useTranslations("Admin");
   const tc = useTranslations("Customer");
+  const tm = useTranslations("Member");
   const { user: me } = useAuth();
   const { format } = useCurrency();
   const toast = useToast();
@@ -210,6 +218,13 @@ export function AdminUsers() {
                       <p className="text-[var(--muted)]">{t("loading")}</p>
                     ) : (
                       <>
+                        <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+                          {detail.avatarAt ? <Avatar name={detail.name} at={detail.avatarAt} userId={detail.id} size={40} /> : null}
+                          <strong dir="ltr">{detail.accountId}</strong>
+                          {[detail.occupation, detail.gender ? tm(`genders.${detail.gender}`) : "", detail.birthDate ? `${tm("birthDate")} ${detail.birthDate}` : "", detail.cnic ? `CNIC ${detail.cnic}` : ""].filter(Boolean).map((x) => (
+                            <span key={x}>· {x}</span>
+                          ))}
+                        </p>
                         <p className="text-xs text-[var(--muted)]">
                           {t("joined")} {detail.createdAt.slice(0, 10)}
                           {detail.city ? ` · ${detail.city}` : ""}
@@ -225,7 +240,7 @@ export function AdminUsers() {
                             <ul className="grid gap-1 text-xs">
                               {detail.addresses.map((a) => (
                                 <li key={a.id}>
-                                  <strong>{a.label}</strong> · {a.line1}, {a.city}
+                                  <strong>{a.label}</strong> · {[a.line1, a.district, a.city, a.province, a.postalCode].filter(Boolean).join(", ")}
                                 </li>
                               ))}
                             </ul>

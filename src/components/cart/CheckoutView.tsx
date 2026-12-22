@@ -11,6 +11,7 @@ import { AuthButton } from "@/components/auth/AuthField";
 import { useToast } from "@/components/ui/Toaster";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { apiGet, apiPost } from "@/lib/api-client";
+import { addressText } from "@/lib/customer";
 import { useLiveCart } from "./useLiveCart";
 import type { CustomerCoupon } from "@/lib/customer-coupons";
 
@@ -29,6 +30,9 @@ export function CheckoutView() {
   const toast = useToast();
   const router = useRouter();
   const [addressId, setAddressId] = useState("");
+  /** "" = same as delivery */
+  const [billingId, setBillingId] = useState("");
+  const tm = useTranslations("Member");
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [couponText, setCouponText] = useState("");
@@ -101,8 +105,9 @@ export function CheckoutView() {
 
   useEffect(() => {
     if (!customerReady) return;
-    const def = addresses.find((a) => a.isDefault) ?? addresses[0];
+    const def = addresses.find((a) => a.isDefault) ?? addresses.find((a) => a.type !== "billing") ?? addresses[0];
     if (def) setAddressId(def.id);
+    setBillingId(addresses.find((a) => a.type === "billing" && a.id !== def?.id)?.id ?? "");
   }, [customerReady, addresses]);
 
   const selected = useMemo(
@@ -137,21 +142,13 @@ export function CheckoutView() {
       toast.error(message);
       return;
     }
-    const address = [
-      selected.fullName,
-      selected.line1,
-      selected.line2,
-      selected.city,
-      selected.province,
-    ]
-      .map((part) => part?.trim())
-      .filter(Boolean)
-      .join(", ");
+    const billing = billingId && billingId !== addressId ? addresses.find((a) => a.id === billingId) : undefined;
     setPlacing(true);
     setError("");
     try {
       const order = await placeOrder({
-        addressLabel: `${selected.label}: ${address}`.slice(0, 240),
+        addressLabel: `${selected.label}: ${addressText(selected)}`.slice(0, 240),
+        billingLabel: billing ? addressText(billing).slice(0, 240) : undefined,
         customerName: selected.fullName,
         phone: selected.phone,
         couponCode: coupon?.code,
@@ -221,6 +218,25 @@ export function CheckoutView() {
                 ))}
               </div>
             )}
+            {addresses.length > 1 ? (
+              <label className="mt-4 grid gap-1 text-xs font-medium">
+                {tm("billTo")}
+                <select
+                  value={billingId === addressId ? "" : billingId}
+                  onChange={(e) => setBillingId(e.target.value)}
+                  className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--teal)]"
+                >
+                  <option value="">{tm("billSame")}</option>
+                  {addresses
+                    .filter((a) => a.id !== addressId)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.label}: {a.fullName}, {a.city}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
             <label className="mt-4 grid gap-1 text-xs font-medium">
               {to("orderNote")}
               <textarea

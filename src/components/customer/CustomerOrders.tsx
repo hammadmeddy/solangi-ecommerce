@@ -22,6 +22,7 @@ type Tab = (typeof TABS)[number];
 export function CustomerOrders() {
   const t = useTranslations("Customer");
   const to = useTranslations("Ops");
+  const tm = useTranslations("Member");
   const { user } = useAuth();
   const { format } = useCurrency();
   const toast = useToast();
@@ -313,6 +314,7 @@ export function CustomerOrders() {
                       </Link>
                       <p className="text-xs text-[var(--muted)]">
                         <strong>{t("deliverTo")}:</strong> {order.addressLabel}
+                        {order.billingLabel ? <span className="block"><strong>{tm("billTo")}:</strong> {order.billingLabel}</span> : null}
                       </p>
                     </div>
                   ) : null}

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
-import { coinSettings, ensureReferralCode, toClientCoinTxn } from "@/lib/coins";
+import { coinSettings, ensureReferralCode, rankStart, toClientCoinTxn } from "@/lib/coins";
 import { toClientCoinWithdrawal } from "@/lib/coin-withdrawals";
 
 /**
@@ -13,13 +13,13 @@ export async function GET() {
   if (!session) return jsonError("Sign in required", 401);
   const userId = session.sub;
   const referralCode = await ensureReferralCode(userId);
-  const [user, ranks, txns, byKind, grants, withdrawals, orders, referred, referredRewarded, settings] =
+  const [user, levels, txns, byKind, grants, withdrawals, orders, referred, referredRewarded, settings] =
     await Promise.all([
       prisma.user.findUniqueOrThrow({
         where: { id: userId },
-        select: { coinBalance: true, coinsEarnedTotal: true, rankLevel: true },
+        select: { coinBalance: true, coinsEarnedTotal: true, rankLevel: true, rankStartCoins: true, createdAt: true },
       }),
-      prisma.rankLevel.findMany({ where: { active: true }, orderBy: { level: "asc" } }),
+      prisma.rankLevel.findMany({ orderBy: { level: "asc" } }),
       prisma.coinTransaction.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 500 }),
       prisma.coinTransaction.groupBy({ by: ["kind"], where: { userId }, _sum: { amount: true } }),
       prisma.rewardGrant.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
@@ -48,7 +48,10 @@ export async function GET() {
   const redeemedShopping = Math.max(0, -sum("redeemed") - sum("redeem_refund"));
   // Coins cashed out (or held for a pending cash-out), less rejected ones.
   const cashedOut = Math.max(0, -sum("withdrawal") - sum("withdrawal_reversal"));
-  const next = ranks.find((r) => r.level > user.rankLevel) ?? null;
+  const ranks = levels.filter((r) => r.active || r.level === user.rankLevel);
+  // Below zero after a refund: those coins have to be earned again first.
+  const rankCoins = user.coinsEarnedTotal - rankStart(user, levels);
+  const next = levels.find((r) => r.active && r.level > user.rankLevel) ?? null;
   const value = settings.coinValuePaisa / 100;
 
   return jsonOk({
@@ -68,7 +71,10 @@ export async function GET() {
       giftReward: r.giftReward,
       perks: r.perks,
     })),
-    nextRank: next ? { level: next.level, coinsRequired: next.coinsRequired } : null,
+    memberSince: user.createdAt.toISOString(),
+    /** Coins earned since the current rank; starts again from zero at each rank */
+    rankCoins: Math.max(0, rankCoins),
+    nextRank: next ? { level: next.level, coinsRequired: next.coinsRequired, remaining: Math.max(0, next.coinsRequired - rankCoins) } : null,
     settings: {
       coinSharePct: settings.coinSharePct,
       coinValuePkr: value,

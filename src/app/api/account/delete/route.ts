@@ -40,6 +40,7 @@ export async function POST(req: Request) {
     prisma.address.deleteMany({ where: { userId: id } }),
     prisma.wishlistItem.deleteMany({ where: { userId: id } }),
     prisma.cartItem.deleteMany({ where: { userId: id } }),
+    prisma.userAvatar.deleteMany({ where: { userId: id } }),
     prisma.notification.deleteMany({ where: { userId: id } }),
     prisma.activityLog.deleteMany({ where: { userId: id } }),
     // A former seller: CNIC copies, certificates and business information go too.
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
     prisma.sellerHistory.deleteMany({ where: { userId: id } }),
     prisma.order.updateMany({
       where: { userId: id },
-      data: { customerName: "Deleted customer", phone: null, addressLabel: "Removed" },
+      data: { customerName: "Deleted customer", phone: null, addressLabel: "Removed", billingLabel: "" },
     }),
     prisma.user.update({
       where: { id },
@@ -57,6 +58,10 @@ export async function POST(req: Request) {
         name: "Deleted customer",
         email: null,
         city: null,
+        occupation: null,
+        gender: null,
+        birthDate: null,
+        cnic: null,
         phone: `deleted-${id}`,
         emailOrderUpdates: false,
         emailOffers: false,
