@@ -18,6 +18,11 @@ type WalletData = {
 };
 
 const METHODS = ["jazzcash", "easypaisa", "bank"] as const;
+/** The client's wallet spec: balance, add money, payment history, refund balance, withdrawal history. */
+const HISTORY_TABS = ["all", "payments", "refunds", "withdrawals"] as const;
+type HistoryTab = (typeof HISTORY_TABS)[number];
+const REFUND_KINDS = new Set(["refund", "order_refund"]);
+const PAYMENT_KINDS = new Set(["order_payment"]);
 
 export function CustomerWallet() {
   const t = useTranslations("Wallet");
@@ -27,6 +32,8 @@ export function CustomerWallet() {
   const [data, setData] = useState<WalletData | null>(null);
   const [error, setError] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
+  const [tab, setTab] = useState<HistoryTab>("all");
+  const [addInfo, setAddInfo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const [form, setForm] = useState({
@@ -50,6 +57,16 @@ export function CustomerWallet() {
   }, [load]);
 
   const hasOpen = data?.withdrawals.some((w) => w.status === "requested") ?? false;
+  const txns = data?.transactions ?? [];
+  const refundTotal = txns.filter((x) => REFUND_KINDS.has(x.kind)).reduce((n, x) => n + x.amountPkr, 0);
+  const paidTotal = Math.abs(txns.filter((x) => PAYMENT_KINDS.has(x.kind)).reduce((n, x) => n + x.amountPkr, 0));
+  const withdrawnTotal = (data?.withdrawals ?? []).filter((w) => w.status === "paid").reduce((n, w) => n + w.amountPkr, 0);
+  const shownTxns =
+    tab === "payments"
+      ? txns.filter((x) => PAYMENT_KINDS.has(x.kind))
+      : tab === "refunds"
+        ? txns.filter((x) => REFUND_KINDS.has(x.kind))
+        : txns;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -87,6 +104,15 @@ export function CustomerWallet() {
               <p className="font-display text-4xl font-semibold">{format(data.balancePkr)}</p>
               <p className="mt-1 text-xs opacity-80">{t("balanceHint")}</p>
             </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setAddInfo((v) => !v)}
+                aria-expanded={addInfo}
+                className="rounded-full border border-[var(--cream)]/40 px-5 py-2.5 text-sm font-semibold text-[var(--cream)]"
+              >
+                + {t("addMoney")} <span className="ms-1 rounded-full bg-[var(--gold)] px-1.5 py-0.5 text-[0.6rem] font-bold uppercase text-[var(--ink)]">{t("soon")}</span>
+              </button>
             {!withdrawing ? (
               <button
                 type="button"
@@ -100,7 +126,24 @@ export function CustomerWallet() {
                 {t("withdraw")}
               </button>
             ) : null}
+            </div>
           </section>
+          {addInfo ? (
+            <p className="-mt-3 rounded-xl border border-[var(--gold)]/50 bg-[var(--cream)] px-4 py-3 text-sm">{t("addMoneySoon")}</p>
+          ) : null}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {[
+              { label: t("refundBalance"), value: refundTotal, hint: t("refundBalanceHint") },
+              { label: t("paidForOrders"), value: paidTotal, hint: t("paidForOrdersHint") },
+              { label: t("withdrawnTotal"), value: withdrawnTotal, hint: t("withdrawnTotalHint") },
+            ].map((c) => (
+              <div key={c.label} className="rounded-xl border border-[var(--line)] bg-white/80 p-3">
+                <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-[var(--muted)]">{c.label}</p>
+                <p className="mt-1 font-display text-lg font-semibold sm:text-xl">{format(c.value)}</p>
+                <p className="hidden text-xs text-[var(--muted)] sm:block">{c.hint}</p>
+              </div>
+            ))}
+          </div>
           {hasOpen ? (
             <p className="-mt-3 text-xs text-[var(--muted)]">{t("withdrawOpen")}</p>
           ) : data.balancePkr < data.minWithdrawalPkr ? (
@@ -205,36 +248,53 @@ export function CustomerWallet() {
             </form>
           ) : null}
 
-          {data.withdrawals.length ? (
-            <section>
-              <h2 className="mb-2 font-display text-lg font-semibold">{t("withdrawalsTitle")}</h2>
-              <ul className="grid gap-2">
-                {data.withdrawals.map((w) => (
-                  <li key={w.id} className="rounded-xl border border-[var(--line)] bg-[var(--cream)]/60 px-4 py-3 text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">
-                        {format(w.amountPkr)} · {t(`methods.${w.method}`)} · {w.accountNumber}
-                      </span>
-                      <StatusPill status={w.status === "requested" ? "pending" : w.status} label={t(`wStatus.${w.status}`)} />
-                    </div>
-                    <p className="text-xs text-[var(--muted)]">
-                      {w.id} · {w.createdAt.slice(0, 10)}
-                      {w.paidRef ? ` · ${t("reference")}: ${w.paidRef}` : ""}
-                    </p>
-                    {w.adminNote ? <p className="mt-1 text-xs">{w.adminNote}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
           <section>
             <h2 className="mb-2 font-display text-lg font-semibold">{t("historyTitle")}</h2>
-            {data.transactions.length === 0 ? (
-              <EmptyState>{t("historyEmpty")}</EmptyState>
+            <div role="tablist" aria-label={t("historyTitle")} className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+              {HISTORY_TABS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === k}
+                  onClick={() => setTab(k)}
+                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                    tab === k
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--cream)]"
+                      : "border-[var(--line)] bg-white text-[var(--ink-soft)] hover:bg-[var(--mist)]"
+                  }`}
+                >
+                  {t(`tab.${k}`)}
+                </button>
+              ))}
+            </div>
+            {tab === "withdrawals" ? (
+              data.withdrawals.length === 0 ? (
+                <EmptyState>{t("withdrawalsEmpty")}</EmptyState>
+              ) : (
+                <ul className="grid gap-2">
+                  {data.withdrawals.map((w) => (
+                    <li key={w.id} className="rounded-xl border border-[var(--line)] bg-[var(--cream)]/60 px-4 py-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">
+                          {format(w.amountPkr)} · {t(`methods.${w.method}`)} · {w.accountNumber}
+                        </span>
+                        <StatusPill status={w.status === "requested" ? "pending" : w.status} label={t(`wStatus.${w.status}`)} />
+                      </div>
+                      <p className="text-xs text-[var(--muted)]">
+                        {w.id} · {w.createdAt.slice(0, 10)}
+                        {w.paidRef ? ` · ${t("reference")}: ${w.paidRef}` : ""}
+                      </p>
+                      {w.adminNote ? <p className="mt-1 text-xs">{w.adminNote}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : shownTxns.length === 0 ? (
+              <EmptyState>{t(tab === "all" ? "historyEmpty" : tab === "payments" ? "paymentsEmpty" : "refundsEmpty")}</EmptyState>
             ) : (
               <ul className="grid gap-1 rounded-xl border border-[var(--line)] bg-white/70 p-2 text-sm">
-                {data.transactions.map((x) => (
+                {shownTxns.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-2 py-2 last:border-0">
                     <span className="grid">
                       <span className="font-medium">

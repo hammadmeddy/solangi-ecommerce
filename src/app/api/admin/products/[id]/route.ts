@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { qtyRuleProblem } from "@/lib/qty";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk, productToDemo } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
@@ -13,6 +14,8 @@ const patchSchema = z.object({
   mode: z.enum(["retail", "wholesale", "used", "services"]).optional(),
   status: z.enum(["active", "draft", "out", "pending", "rejected"]).optional(),
   sellerName: z.string().max(80).optional(),
+  minQty: z.number().int().min(1).max(100_000).nullable().optional(),
+  maxQty: z.number().int().min(1).max(100_000).nullable().optional(),
   /** Shown to the seller, e.g. why a listing was rejected */
   reviewNote: z.string().max(300).nullable().optional(),
 });
@@ -32,6 +35,11 @@ export async function PATCH(req: Request, { params }: Params) {
     include: { seller: { select: { name: true, email: true } } },
   });
   if (!existing) return jsonError("Product not found", 404);
+  const qtyProblem = qtyRuleProblem(
+    parsed.data.minQty !== undefined ? parsed.data.minQty : existing.minQty,
+    parsed.data.maxQty !== undefined ? parsed.data.maxQty : existing.maxQty,
+  );
+  if (qtyProblem) return jsonError(qtyProblem, 400);
 
   const stock = parsed.data.stock ?? existing.stock;
   let status = parsed.data.status ?? existing.status;

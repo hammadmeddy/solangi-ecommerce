@@ -8,6 +8,12 @@ export async function GET(req: Request) {
   const categoryId = searchParams.get("category");
   const q = searchParams.get("q")?.trim();
   const sellerOnly = searchParams.get("sellerOnly") === "1";
+  // ?ids=a,b — quantity limits for the cart, including items that just sold out.
+  const ids = searchParams.get("ids")?.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 100);
+  if (ids?.length) {
+    const rows = await prisma.product.findMany({ where: { id: { in: ids } }, include: { category: true } });
+    return jsonOk({ products: rows.map(productToDemo) });
+  }
 
   const where: Prisma.ProductWhereInput = {
     status: "active",

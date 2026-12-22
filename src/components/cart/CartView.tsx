@@ -1,6 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { apiGet } from "@/lib/api-client";
+import { qtyLimits } from "@/lib/qty";
+import type { DemoProduct } from "@/lib/products";
+import { QtyStepper } from "@/components/catalog/QtyStepper";
 import { Link } from "@/i18n/navigation";
 import { useCart } from "@/components/providers/CartProvider";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
@@ -11,6 +16,24 @@ export function CartView() {
   const t = useTranslations("Cart");
   const { ready, lines, subtotalPkr, setQty, removeLine } = useCart();
   const { format } = useCurrency();
+  const [limits, setLimits] = useState<Record<string, { min: number; max: number }>>({});
+  const idsKey = lines.map((l) => l.productId).sort().join(",");
+
+  // Each product's min / max per order and stock, for the quantity pickers.
+  useEffect(() => {
+    if (!idsKey) return;
+    apiGet<{ products: DemoProduct[] }>(`/api/products?ids=${encodeURIComponent(idsKey)}`)
+      .then((d) => setLimits(Object.fromEntries(d.products.map((p) => [p.id, qtyLimits(p)]))))
+      .catch(() => undefined);
+  }, [idsKey]);
+
+  // Bring a quantity back inside the limits (e.g. stock went down since it was added).
+  useEffect(() => {
+    for (const line of lines) {
+      const l = limits[line.productId];
+      if (l && (line.qty < l.min || line.qty > l.max)) setQty(line.productId, Math.min(l.max, Math.max(l.min, line.qty)));
+    }
+  }, [limits, lines, setQty]);
 
   if (!ready) {
     return (
@@ -60,16 +83,16 @@ export function CartView() {
                     <p className="mt-1 font-bold">{format(line.pricePkr)}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-2 text-sm">
+                    <div className="flex items-center gap-2 text-sm">
                       <span className="text-[var(--muted)]">{t("qty")}</span>
-                      <input
-                        type="number"
-                        min={1}
+                      <QtyStepper
+                        size="sm"
                         value={line.qty}
-                        onChange={(e) => setQty(line.productId, Number(e.target.value) || 1)}
-                        className="w-16 rounded-lg border border-[var(--line)] bg-[var(--cream)] px-2 py-1.5 outline-none focus:border-[var(--teal)]"
+                        min={limits[line.productId]?.min ?? 1}
+                        max={limits[line.productId]?.max ?? 999}
+                        onChange={(q) => setQty(line.productId, q)}
                       />
-                    </label>
+                    </div>
                     <button
                       type="button"
                       className="text-sm font-semibold text-[var(--sale)]"

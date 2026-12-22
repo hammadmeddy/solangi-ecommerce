@@ -17,6 +17,8 @@ export function productToDemo(p: Product & { category?: { name: string } }): Dem
     stockLabel: p.stockLabel,
     mode: (p.mode as ModeId) || "retail",
     minQty: p.minQty ?? undefined,
+    maxQty: p.maxQty ?? undefined,
+    stock: p.stock,
     condition: p.condition ?? undefined,
     serviceArea: p.serviceArea ?? undefined,
     imageUrl: p.imageUrl ?? undefined,

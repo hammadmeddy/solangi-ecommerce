@@ -4,6 +4,7 @@ import { requireApprovedSeller } from "@/lib/api-auth";
 import { nextListingStatus, stockLabelFor, toSellerListing } from "@/lib/listing-map";
 import { deleteManagedUpload, saveImageUpload } from "@/lib/uploads";
 import { listingSchema } from "@/lib/listing-schema";
+import { qtyRuleProblem } from "@/lib/qty";
 
 async function ownListing(sellerId: string, id: string) {
   const product = await prisma.product.findUnique({
@@ -26,6 +27,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
 
   const parsed = listingSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Check the listing fields", 400);
+  const qtyProblem = qtyRuleProblem(parsed.data.minQty, parsed.data.maxQty);
+  if (qtyProblem) return jsonError(qtyProblem, 400);
   const input = parsed.data;
 
   const category = await prisma.category.findUnique({ where: { id: input.categoryId } });
@@ -48,6 +51,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
       categoryId: category.id,
       pricePkr: input.pricePkr,
       stock: input.stock,
+      ...(input.minQty !== undefined ? { minQty: input.minQty } : {}),
+      ...(input.maxQty !== undefined ? { maxQty: input.maxQty } : {}),
       status,
       description: input.description?.trim() || existing.description,
       stockLabel: stockLabelFor(input.stock, status),

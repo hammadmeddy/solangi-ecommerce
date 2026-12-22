@@ -74,6 +74,21 @@ async function main() {
   check("order with the shown coupon", r.status === 200 && r.data.order?.discountPkr > 0, r);
   r = await c.call("GET", "/api/coupons");
   check("after use, uses left = 0", r.data.coupons.find((x: any) => x.code === "E2ESHOW")?.usesLeft === 0, r.data);
+  // Quantity limits per order
+  r = await a.call("PATCH", `/api/admin/products/${own.id}`, { minQty: 2, maxQty: 3 });
+  check("admin sets min 2 / max 3 per order", r.status === 200, r);
+  r = await a.call("PATCH", `/api/admin/products/${own.id}`, { minQty: 5, maxQty: 3 });
+  check("max below min is rejected", r.status === 400, r);
+  const place = (qty: number) => c.call("POST", "/api/orders", { lines: [{ productId: own.id, qty }], customerName: "Coin Tester", phone: PH, addressLabel: "House 1, Street 2, Kashmore" });
+  r = await place(1);
+  check("ordering 1 when the minimum is 2 is refused", r.status === 409 && /at least 2/.test(r.data.error), r);
+  r = await place(4);
+  check("ordering 4 when the maximum is 3 is refused", r.status === 409 && /at most 3/.test(r.data.error), r);
+  r = await place(3);
+  check("ordering 3 is accepted", r.status === 200, r);
+  r = await c.call("GET", `/api/products?ids=${own.id}`);
+  check("product API returns the limits for the cart", r.data.products?.[0]?.minQty === 2 && r.data.products?.[0]?.maxQty === 3, r.data);
+  await a.call("PATCH", `/api/admin/products/${own.id}`, { minQty: null, maxQty: null });
   void addr;
   console.log(`\n${pass}/${pass + fail} passed`);
   await prisma.$disconnect(); process.exit(fail ? 1 : 0);

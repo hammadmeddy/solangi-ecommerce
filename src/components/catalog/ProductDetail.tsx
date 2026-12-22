@@ -11,6 +11,8 @@ import { modeLabel } from "@/lib/modes-catalog";
 import { productMode, type DemoProduct } from "@/lib/products";
 import { ProductReviews } from "./ProductReviews";
 import { WishlistButton } from "./WishlistButton";
+import { QtyStepper } from "./QtyStepper";
+import { qtyLimits } from "@/lib/qty";
 
 export function ProductDetail({ product }: { product: DemoProduct }) {
   const t = useTranslations("Catalog");
@@ -21,7 +23,8 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
   const [added, setAdded] = useState(false);
   const stars = "★".repeat(product.rating) + "☆".repeat(5 - product.rating);
   const mode = productMode(product);
-  const qty = product.minQty && product.minQty > 1 ? product.minQty : 1;
+  const limits = qtyLimits(product);
+  const [qty, setQty] = useState(limits.min);
   const isService = mode === "services";
   const modeHref = `/mode/${mode}`;
 
@@ -114,6 +117,21 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
               </div>
             ) : null}
           </dl>
+          {!isService ? (
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <span className="text-sm font-semibold">{t("qtyLabel")}</span>
+              <QtyStepper value={qty} min={limits.min} max={limits.max} onChange={setQty} />
+              <span className="text-xs text-[var(--muted)]">
+                {[
+                  limits.min > 1 ? t("qtyMinNote", { n: limits.min }) : null,
+                  product.maxQty ? t("qtyMaxNote", { n: product.maxQty }) : null,
+                  typeof product.stock === "number" && product.stock <= 10 ? t("qtyLeft", { n: product.stock }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-3">
             <button
               type="button"

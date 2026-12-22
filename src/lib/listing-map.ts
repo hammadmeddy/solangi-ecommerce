@@ -16,6 +16,8 @@ export function toSellerListing(
     category: product.category.name,
     pricePkr: product.pricePkr,
     stock: product.stock,
+    minQty: product.minQty,
+    maxQty: product.maxQty,
     status,
     description: product.description,
     imageUrl: product.imageUrl,
