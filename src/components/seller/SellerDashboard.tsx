@@ -29,7 +29,7 @@ export function SellerDashboard() {
   const pending = listings.filter((l) => l.status === "pending").length;
   const rejected = listings.filter((l) => l.status === "rejected").length;
   const lowStock = listings.filter((l) => l.status === "active" && l.kind === "product" && l.stock > 0 && l.stock <= (l.lowStockAt ?? 4)).length;
-  const toPack = orders.filter((o) => o.status === "placed").length;
+  const toPack = orders.filter((o) => o.acceptBy !== null || (o.status === "placed" && o.accepted)).length;
   const byModel = MODELS.map((model) => ({
     model,
     listings: listings.filter(

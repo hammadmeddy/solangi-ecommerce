@@ -11,7 +11,7 @@ import {
   trackingText,
 } from "@/lib/order-map";
 import { notify } from "@/lib/notify";
-import { logOrder } from "@/lib/order-events";
+import { logOrder, toClientEvent } from "@/lib/order-events";
 import { logActivity } from "@/lib/activity";
 import { awardOrderCoins } from "@/lib/coins";
 import { notifyCoinEvents } from "@/lib/notify";
@@ -43,7 +43,12 @@ export async function GET(_req: Request, ctx: Ctx) {
   if (!order || (session.role !== "admin" && order.userId !== session.sub)) {
     return jsonError("Order not found", 404);
   }
-  return jsonOk({ order: toClientOrder(order, { returnWindowDays: await returnWindowDays() }) });
+  // Admins also see who did what and when.
+  const events =
+    session.role === "admin"
+      ? (await prisma.orderEvent.findMany({ where: { orderId: order.id }, orderBy: { createdAt: "asc" } })).map(toClientEvent)
+      : undefined;
+  return jsonOk({ order: toClientOrder(order, { returnWindowDays: await returnWindowDays() }), events });
 }
 
 /**

@@ -11,12 +11,15 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { UiDropdown } from "@/components/ui/UiDropdown";
 import { useToast } from "@/components/ui/Toaster";
 import { apiGet, apiSend } from "@/lib/api-client";
+import { OrderHistory } from "@/components/seller/SellerOrderCard";
+import type { ClientOrderEvent } from "@/lib/order-events";
 
-type Filter = "" | "open" | OrderStatusValue;
+type Filter = "" | "open" | "overdue" | "cancel_requested" | OrderStatusValue;
 
 export function AdminOrders() {
   const t = useTranslations("Admin");
   const tc = useTranslations("Customer");
+  const to = useTranslations("Ops");
   const { format } = useCurrency();
   const toast = useToast();
   const dialog = useDialog();
@@ -26,10 +29,20 @@ export function AdminOrders() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [acceptHours, setAcceptHours] = useState(24);
+  const overdue = useCallback(
+    (o: PlacedOrder) =>
+      o.status === "placed" &&
+      Boolean(o.createdAt) &&
+      Date.now() - new Date(o.createdAt!).getTime() > acceptHours * 3_600_000 &&
+      Boolean(o.lines?.some((l) => l.sellerId && l.itemStatus === "placed" && !l.accepted)),
+    [acceptHours],
+  );
 
   const load = useCallback(async () => {
     try {
-      const data = await apiGet<{ orders: PlacedOrder[] }>("/api/orders");
+      const data = await apiGet<{ orders: PlacedOrder[]; acceptHours?: number }>("/api/orders");
+      if (data.acceptHours) setAcceptHours(data.acceptHours);
       setOrders(data.orders || []);
       setError("");
     } catch {
@@ -45,24 +58,32 @@ export function AdminOrders() {
     const needle = q.trim().toLowerCase();
     return orders.filter((o) => {
       if (filter === "open" && !["placed", "packed", "shipped"].includes(o.status)) return false;
-      if (filter && filter !== "open" && o.status !== filter) return false;
+      if (filter === "overdue") {
+        if (!overdue(o)) return false;
+      } else if (filter === "cancel_requested") {
+        if (o.cancelRequest !== "requested") return false;
+      } else if (filter && filter !== "open" && o.status !== filter) return false;
       if (!needle) return true;
       return [o.id, o.customerName, o.phone, o.summary, o.addressLabel]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(needle));
     });
-  }, [orders, filter, q]);
+  }, [orders, filter, q, overdue]);
 
   const count = (s: string) => orders.filter((o) => o.status === s).length;
 
   async function updateStatus(order: PlacedOrder, status: OrderStatusValue) {
-    if (status === "cancelled" && !(await dialog.confirm({ message: t("confirmCancelOrder", { id: order.id }), tone: "danger" }))) return;
+    if (status === "cancelled") {
+      const note = await dialog.prompt({ message: `${t("confirmCancelOrder", { id: order.id })} ${to("cancelReason")}`, tone: "danger", minLength: 3 });
+      if (note) await patchOrder(order, { status, note });
+      return;
+    }
     await patchOrder(order, { status });
   }
 
   async function patchOrder(
     order: PlacedOrder,
-    body: { status?: OrderStatusValue; courier?: string; trackingNumber?: string },
+    body: { status?: OrderStatusValue; courier?: string; trackingNumber?: string; note?: string; cancelRequest?: "decline" },
   ) {
     setSavingId(order.id);
     try {
@@ -96,6 +117,8 @@ export function AdminOrders() {
         onChange={setFilter}
         options={[
           { value: "open", label: t("filterOpen"), count: count("placed") + count("packed") + count("shipped") },
+          { value: "overdue", label: to("overdue"), count: orders.filter(overdue).length },
+          { value: "cancel_requested", label: to("cancelRequested"), count: orders.filter((o) => o.cancelRequest === "requested").length },
           ...ORDER_STATUSES.map((s) => ({ value: s, label: tc(`status.${s}`), count: count(s) })),
           { value: "", label: t("filterAll") },
         ]}
@@ -118,6 +141,7 @@ export function AdminOrders() {
                   >
                     {order.id}
                     <StatusPill status={order.status} label={tc(`status.${order.status}`)} />
+                    {overdue(order) ? <StatusPill status="rejected" label={to("overdue")} /> : null}
                   </button>
                   <span className="text-sm font-bold">{format(order.totalPkr)}</span>
                 </div>
@@ -128,6 +152,32 @@ export function AdminOrders() {
                 </p>
                 <p className="mt-2 text-sm">{order.summary}</p>
                 <p className="mt-1 text-xs text-[var(--muted)]">{order.addressLabel}</p>
+                {order.customerNote ? (
+                  <p className="mt-1 text-xs">
+                    <strong>{to("customerNote")}:</strong> {order.customerNote}
+                  </p>
+                ) : null}
+                {order.cancelRequest === "requested" && order.status !== "cancelled" ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm">
+                    <span>
+                      <strong>{to("cancelRequested")}:</strong> {order.cancelNote}
+                    </span>
+                    <button type="button" disabled={savingId === order.id} className="text-xs font-semibold text-[var(--sale)] hover:underline" onClick={() => void updateStatus(order, "cancelled")}>
+                      {to("cancelAccept")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingId === order.id}
+                      className="text-xs font-semibold text-[var(--teal)] hover:underline"
+                      onClick={async () => {
+                        const note = await dialog.prompt({ message: to("cancelDeclineAsk"), minLength: 2 });
+                        if (note) void patchOrder(order, { cancelRequest: "decline", note });
+                      }}
+                    >
+                      {to("cancelDecline")}
+                    </button>
+                  </div>
+                ) : null}
 
                 {open && order.lines?.length ? (
                   <ul className="mt-3 grid gap-1 border-t border-[var(--line)] pt-3 text-xs">
@@ -138,6 +188,7 @@ export function AdminOrders() {
                           {line.sellerId ? "" : ` · ${t("soldBySolangi")}`}
                         </span>
                         <span className="flex items-center gap-2">
+                          {line.stage ? <StatusPill status={line.stage} label={to(`stage.${line.stage}`)} /> : null}
                           {line.itemStatus && line.itemStatus !== order.status ? (
                             <StatusPill status={line.itemStatus} label={tc(`status.${line.itemStatus}`)} />
                           ) : null}
@@ -181,6 +232,7 @@ export function AdminOrders() {
                     ) : null}
                   </ul>
                 ) : null}
+                {open ? <History id={order.id} key={`${order.id}-${order.updatedAt}`} /> : null}
                 {open && order.status !== "cancelled" && order.status !== "placed" ? (
                   <TrackingForm
                     key={order.id}
@@ -214,6 +266,22 @@ export function AdminOrders() {
       )}
     </AdminShell>
   );
+}
+
+function History({ id }: { id: string }) {
+  const to = useTranslations("Ops");
+  const [events, setEvents] = useState<ClientOrderEvent[] | null>(null);
+  useEffect(() => {
+    void apiGet<{ events?: ClientOrderEvent[] }>(`/api/orders/${encodeURIComponent(id)}`)
+      .then((d) => setEvents(d.events ?? []))
+      .catch(() => undefined);
+  }, [id]);
+  return events ? (
+    <div className="mt-3 border-t border-[var(--line)] pt-2">
+      <p className="text-xs font-semibold">{to("history")}</p>
+      <OrderHistory events={events} />
+    </div>
+  ) : null;
 }
 
 function TrackingForm({

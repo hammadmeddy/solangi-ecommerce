@@ -34,6 +34,8 @@ type CustomerContextValue = {
   refreshOrders: () => Promise<void>;
   /** Cancels an order that is still "placed". Throws with the server's reason. */
   cancelOrder: (orderId: string) => Promise<void>;
+  /** Asks the seller to cancel an order they already accepted. */
+  askCancel: (orderId: string, note: string) => Promise<void>;
   wishlist: WishlistItem[];
   toggleWishlist: (item: Omit<WishlistItem, "addedAt">) => void;
   removeWishlist: (productId: string) => void;
@@ -168,6 +170,11 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...res.order } : o)));
   }, []);
 
+  const askCancel = useCallback(async (orderId: string, note: string) => {
+    const res = await apiSend<{ order: PlacedOrder }>("PATCH", `/api/orders/${encodeURIComponent(orderId)}`, { cancelRequest: "ask", note });
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...res.order } : o)));
+  }, []);
+
   const saveAddress = useCallback(
     async (address: CustomerAddress) => {
       if (!userId) {
@@ -261,6 +268,7 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
       orders,
       refreshOrders,
       cancelOrder,
+      askCancel,
       wishlist,
       toggleWishlist,
       removeWishlist,
@@ -276,6 +284,7 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
       orders,
       refreshOrders,
       cancelOrder,
+      askCancel,
       wishlist,
       toggleWishlist,
       removeWishlist,

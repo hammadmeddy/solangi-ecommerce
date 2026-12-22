@@ -9,6 +9,8 @@ import { useToast } from "@/components/ui/Toaster";
 import { modeLabel } from "@/lib/modes-catalog";
 import { productMode, type DemoProduct } from "@/lib/products";
 import { ProductReviews } from "./ProductReviews";
+import { SellerInfo } from "./SellerInfo";
+import { ShareLinks } from "./ShareLinks";
 import { WishlistButton } from "./WishlistButton";
 import { QtyStepper } from "./QtyStepper";
 import { qtyLimits } from "@/lib/qty";
@@ -88,6 +90,7 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
               </span>
             ) : null}
           </div>
+          {product.sellerOwned ? <SellerInfo productId={product.id} /> : null}
           <p className="mb-6 max-w-[48ch] text-[var(--muted)] leading-relaxed">
             {product.description}
           </p>
@@ -180,6 +183,9 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
           <p className="mt-4 text-xs text-[var(--muted)]">
             {isService ? t("serviceNote") : t("cartNote")}
           </p>
+          <div className="mt-4">
+            <ShareLinks path={`/product/${product.id}`} text={product.name} />
+          </div>
         </div>
       </div>
       <ProductSpecs product={product} />

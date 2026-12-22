@@ -9,6 +9,7 @@ import { SolangiLogo } from "@/components/brand/SolangiLogo";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toaster";
 import { AdminCategoryCommission } from "./AdminCategoryCommission";
+import { AdminSellerRules } from "./AdminSellerRules";
 import { AdminOwnPassword } from "./AdminAccessPanels";
 
 export function AdminSettings() {
@@ -183,6 +184,8 @@ export function AdminSettings() {
           </button>
         </div>
       </form>
+
+      <AdminSellerRules />
 
       <div className="mt-10 border-t border-[var(--line)] pt-6">
         <h2 className="mb-2 text-sm font-semibold">{t("resetTitle")}</h2>

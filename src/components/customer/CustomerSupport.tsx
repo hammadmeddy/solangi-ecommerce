@@ -7,21 +7,35 @@ import { useCustomer } from "@/components/providers/CustomerProvider";
 import { useToast } from "@/components/ui/Toaster";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { EmptyState, ghostBtn, inputClass, primaryBtn, StatusPill } from "@/components/admin/AdminBits";
-import { TicketThread } from "@/components/support/TicketThread";
+import { PictureInput, TicketThread } from "@/components/support/TicketThread";
 import type { ClientTicket } from "@/lib/support";
 import { CustomerShell } from "./CustomerShell";
 
 const CATEGORIES = ["order", "payment", "product", "account", "complaint", "other"] as const;
+const SELLER_CATEGORIES = ["order", "withdrawal", "product", "verification", "marketing", "account", "technical", "complaint", "other"] as const;
+type Category = (typeof CATEGORIES)[number] | (typeof SELLER_CATEGORIES)[number];
+const PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 
 export function CustomerSupport() {
   const t = useTranslations("Support");
+  const { orders } = useCustomer();
+  return (
+    <CustomerShell title={t("title")} subtitle={t("sub")}>
+      <SupportCenter orders={orders} />
+    </CustomerShell>
+  );
+}
+
+/** Support requests for customers, and for sellers with their own subjects and a priority. */
+export function SupportCenter({ orders, seller }: { orders: { id: string; placedAt: string }[]; seller?: boolean }) {
+  const t = useTranslations("Support");
   const tc = useTranslations("Customer");
   const toast = useToast();
-  const { orders } = useCustomer();
+  const [image, setImage] = useState("");
   const [tickets, setTickets] = useState<ClientTicket[] | null>(null);
   const [openTicket, setOpenTicket] = useState<ClientTicket | null>(null);
   const [composing, setComposing] = useState(false);
-  const [form, setForm] = useState({ subject: "", category: "order" as (typeof CATEGORIES)[number], order: "", body: "" });
+  const [form, setForm] = useState({ subject: "", category: "order" as Category, priority: "medium", order: "", body: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -66,10 +80,13 @@ export function CustomerSupport() {
         subject: form.subject.trim(),
         category: form.category,
         body: form.body.trim(),
+        ...(seller ? { priority: form.priority } : {}),
+        ...(image ? { imageDataUrl: image } : {}),
         ...(form.order ? { order: form.order } : {}),
       });
       toast.success(t("created", { id: res.ticket.id }));
-      setForm({ subject: "", category: "order", order: "", body: "" });
+      setForm({ subject: "", category: "order", priority: "medium", order: "", body: "" });
+      setImage("");
       setOpenTicket(res.ticket);
       setComposing(false);
       await load();
@@ -81,7 +98,7 @@ export function CustomerSupport() {
   }
 
   return (
-    <CustomerShell title={t("title")} subtitle={t("sub")}>
+    <>
       {openTicket ? (
         <div className="grid gap-4">
           <button type="button" className="w-fit text-sm font-semibold text-[var(--teal)] hover:underline" onClick={() => setOpenTicket(null)}>
@@ -109,7 +126,7 @@ export function CustomerSupport() {
                     onChange={(e) => setForm({ ...form, category: e.target.value as typeof form.category })}
                     className={inputClass}
                   >
-                    {CATEGORIES.map((c) => (
+                    {(seller ? SELLER_CATEGORIES : CATEGORIES).map((c) => (
                       <option key={c} value={c}>
                         {t(`category.${c}`)}
                       </option>
@@ -127,6 +144,18 @@ export function CustomerSupport() {
                     ))}
                   </select>
                 </label>
+                {seller ? (
+                  <label className="grid gap-1 text-xs font-medium">
+                    {t("priorityLabel")}
+                    <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={inputClass}>
+                      {PRIORITIES.map((p) => (
+                        <option key={p} value={p}>
+                          {t(`priority.${p}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
               </div>
               <label className="grid gap-1 text-xs font-medium">
                 {t("subjectLabel")}
@@ -150,6 +179,7 @@ export function CustomerSupport() {
                   className={inputClass}
                 />
               </label>
+              <PictureInput onPick={setImage} />
               {error ? <p className="text-sm text-[var(--sale)]">{error}</p> : null}
               <div className="flex flex-wrap gap-2">
                 <button type="submit" disabled={busy} className={primaryBtn}>
@@ -193,6 +223,6 @@ export function CustomerSupport() {
           )}
         </div>
       )}
-    </CustomerShell>
+    </>
   );
 }

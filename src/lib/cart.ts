@@ -20,7 +20,14 @@ export type PlacedOrder = {
   addressLabel: string;
   customerName?: string | null;
   phone?: string | null;
+  createdAt?: string;
   updatedAt?: string;
+  customerNote?: string;
+  /** "" | requested | declined */
+  cancelRequest?: string;
+  cancelNote?: string;
+  canCancel?: boolean;
+  canAskCancel?: boolean;
   couponCode?: string | null;
   discountPkr?: number;
   walletPaidPkr?: number;
@@ -41,6 +48,8 @@ export type PlacedOrder = {
     pricePkr: number;
     sellerId?: string | null;
     itemStatus?: string;
+    stage?: string;
+    accepted?: boolean;
     courier?: string | null;
     trackingNumber?: string | null;
   }[];

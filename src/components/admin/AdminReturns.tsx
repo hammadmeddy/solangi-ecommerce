@@ -10,11 +10,12 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { useToast } from "@/components/ui/Toaster";
 import type { ClientReturn } from "@/lib/returns";
 
-type Filter = "" | "requested" | "approved" | "refunded" | "rejected";
+type Filter = "" | "requested" | "approved" | "refunded" | "replaced" | "rejected";
 
 export function AdminReturns() {
   const t = useTranslations("Admin");
   const tc = useTranslations("Customer");
+  const to = useTranslations("Ops");
   const { format } = useCurrency();
   const toast = useToast();
   const dialog = useDialog();
@@ -43,7 +44,7 @@ export function AdminReturns() {
 
   async function act(
     r: ClientReturn,
-    body: { action: "approve" | "reject" | "refunded"; refundPkr?: number; note?: string; method?: "manual" | "wallet" },
+    body: { action: "approve" | "reject" | "refunded" | "replaced"; refundPkr?: number; note?: string; method?: "manual" | "wallet" },
   ) {
     setBusyId(r.id);
     try {
@@ -67,6 +68,7 @@ export function AdminReturns() {
           { value: "requested", label: tc("returnStatus.requested"), count: count("requested") },
           { value: "approved", label: tc("returnStatus.approved"), count: count("approved") },
           { value: "refunded", label: tc("returnStatus.refunded") },
+          { value: "replaced", label: tc("returnStatus.replaced") },
           { value: "rejected", label: tc("returnStatus.rejected") },
           { value: "", label: t("filterAll") },
         ]}
@@ -97,13 +99,27 @@ export function AdminReturns() {
                     {t("orderTotal")}: <strong>{format(r.orderTotalPkr)}</strong>
                   </p>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap">{r.details}</p>
+                <p className="mt-2 text-xs font-semibold">
+                  {to("wants")}: {to(`wants_${r.wants}`)}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap">{r.details}</p>
                 {r.imageUrl ? (
                   <a href={r.imageUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={r.imageUrl} alt={t("returnPhoto")} className="h-24 w-24 rounded-lg object-cover" />
                   </a>
                 ) : null}
+                {r.responses.map((x, i) => (
+                  <p key={i} className="mt-2 rounded-lg bg-[var(--mist)]/60 px-3 py-2 text-xs">
+                    <strong>{x.store}:</strong> {x.answer ? to(`answer_${x.answer}`) : ""} {x.message}
+                    {x.imageUrl ? (
+                      <a href={x.imageUrl} target="_blank" rel="noreferrer" className="ms-2 font-semibold text-[var(--teal)] hover:underline">
+                        {to("evidencePhoto")}
+                      </a>
+                    ) : null}
+                    {x.receivedAt ? ` · ${to("receivedOn", { date: x.receivedAt.slice(0, 10) })} (${to(`condition_${x.condition}`)})` : ""}
+                  </p>
+                ))}
                 {r.status === "refunded" ? (
                   <p className="mt-2 text-xs font-semibold text-[var(--teal)]">
                     {format(r.refundPkr)} · {r.refundMethod === "wallet" ? t("refundedToWallet") : t("refundedByHand")}
@@ -169,6 +185,16 @@ export function AdminReturns() {
                           }}
                         >
                           {t("markRefunded", { amount: format(r.refundPkr) })}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className={ghostBtn}
+                          onClick={async () => {
+                            if (await dialog.confirm(to("replacedConfirm", { order: r.order }))) void act(r, { action: "replaced" });
+                          }}
+                        >
+                          {to("markReplaced")}
                         </button>
                       </>
                     )}

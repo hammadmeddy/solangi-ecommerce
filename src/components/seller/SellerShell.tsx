@@ -14,7 +14,14 @@ const NAV = [
   { href: "/seller/models" as const, key: "navModels" as const },
   { href: "/seller/listings" as const, key: "navListings" as const },
   { href: "/seller/orders" as const, key: "navOrders" as const },
+  { href: "/seller/returns" as const, key: "navReturns" as const },
   { href: "/seller/earnings" as const, key: "navEarnings" as const },
+  { href: "/seller/reports" as const, key: "navReports" as const },
+  { href: "/seller/rank" as const, key: "navRank" as const },
+  { href: "/seller/marketing" as const, key: "navMarketing" as const },
+  { href: "/seller/notifications" as const, key: "navNotifications" as const },
+  { href: "/seller/support" as const, key: "navSupport" as const },
+  { href: "/seller/settings" as const, key: "navSettings" as const },
 ];
 
 export function SellerShell({

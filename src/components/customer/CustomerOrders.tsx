@@ -21,11 +21,12 @@ type Tab = (typeof TABS)[number];
 
 export function CustomerOrders() {
   const t = useTranslations("Customer");
+  const to = useTranslations("Ops");
   const { user } = useAuth();
   const { format } = useCurrency();
   const toast = useToast();
   const dialog = useDialog();
-  const { orders, ready, refreshOrders, cancelOrder } = useCustomer();
+  const { orders, ready, refreshOrders, cancelOrder, askCancel } = useCustomer();
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [returningId, setReturningId] = useState<string | null>(null);
@@ -57,6 +58,20 @@ export function CustomerOrders() {
     try {
       await cancelOrder(orderId);
       toast.success(t("cancelled"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("saveFailed"));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onAsk(orderId: string) {
+    const note = await dialog.prompt({ message: to("askCancelWhy"), minLength: 5, tone: "danger", confirmLabel: to("askCancelSend") });
+    if (!note) return;
+    setBusyId(orderId);
+    try {
+      await askCancel(orderId, note);
+      toast.success(to("askCancelDone"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
@@ -136,7 +151,17 @@ export function CustomerOrders() {
                           label={isOrderStatus(order.status) ? t(`status.${order.status}`) : order.status}
                         />
                       </p>
-                      {order.status === "placed" ? (
+                      {order.canAskCancel ? (
+                        <button
+                          type="button"
+                          disabled={busyId === order.id}
+                          onClick={() => void onAsk(order.id)}
+                          className="mt-2 text-xs font-semibold text-[var(--sale)] hover:underline disabled:opacity-50"
+                        >
+                          {to("askCancel")}
+                        </button>
+                      ) : null}
+                      {order.canCancel ? (
                         <button
                           type="button"
                           disabled={busyId === order.id}
@@ -177,6 +202,13 @@ export function CustomerOrders() {
                                 </span>
                                 <span>{format(line.pricePkr * line.qty)}</span>
                               </span>
+                              {line.itemStatus === "cancelled" && order.status !== "cancelled" ? (
+                                <span className="text-xs font-semibold text-[var(--sale)]">{t("status.cancelled")}</span>
+                              ) : line.stage ? (
+                                <span className="text-xs font-semibold text-[var(--teal)]">{to(`stage.${line.stage}`)}</span>
+                              ) : line.accepted && line.itemStatus === "placed" ? (
+                                <span className="text-xs font-semibold text-[var(--teal)]">{to("acceptedByShop")}</span>
+                              ) : null}
                               {line.trackingNumber ? (
                                 <span className="text-xs text-[var(--teal)]">
                                   {t("trackingLabel")}: {line.courier ? `${line.courier} · ` : ""}
@@ -264,6 +296,14 @@ export function CustomerOrders() {
                         <p className="text-xs text-[var(--muted)]">{t("returnAfterDelivery")}</p>
                       ) : order.status === "delivered" ? (
                         <p className="text-xs text-[var(--muted)]">{t("returnWindowOver")}</p>
+                      ) : null}
+                      {order.cancelRequest && order.status !== "cancelled" ? (
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs">{to(order.cancelRequest === "requested" ? "askCancelWaiting" : "askCancelDeclined")}</p>
+                      ) : null}
+                      {order.customerNote ? (
+                        <p className="text-xs">
+                          <strong>{to("yourNote")}:</strong> {order.customerNote}
+                        </p>
                       ) : null}
                       <Link
                         href={`/account/support?order=${order.id}`}

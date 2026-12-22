@@ -38,6 +38,7 @@ export function toClientOrder(
   return {
     id: o.publicId,
     placedAt: o.createdAt.toISOString().slice(0, 10),
+    createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
     status: o.status,
     totalPkr: o.totalPkr,

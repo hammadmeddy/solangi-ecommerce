@@ -19,6 +19,8 @@ export function ReturnRequestForm({
   onCancel: () => void;
 }) {
   const t = useTranslations("Customer");
+  const to = useTranslations("Ops");
+  const [wants, setWants] = useState<"refund" | "replacement">("refund");
   const toast = useToast();
   const [reason, setReason] = useState<(typeof REASONS)[number]>("damaged");
   const [details, setDetails] = useState("");
@@ -49,6 +51,7 @@ export function ReturnRequestForm({
       await apiPost("/api/returns", {
         order: orderId,
         reason,
+        wants,
         details: details.trim(),
         ...(image ? { imageDataUrl: image } : {}),
       });
@@ -72,6 +75,13 @@ export function ReturnRequestForm({
               {t(`returnReasons.${r}`)}
             </option>
           ))}
+        </select>
+      </label>
+      <label className="grid gap-1 text-xs font-medium">
+        {to("iWant")}
+        <select value={wants} onChange={(e) => setWants(e.target.value as typeof wants)} className={inputClass}>
+          <option value="refund">{to("wants_refund")}</option>
+          <option value="replacement">{to("wants_replacement")}</option>
         </select>
       </label>
       <label className="grid gap-1 text-xs font-medium">

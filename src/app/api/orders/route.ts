@@ -7,6 +7,7 @@ import { commissionPctFor, OrderError, returnWindowDays, toClientOrder } from "@
 import { checkCoupon, claimCoupon, CouponError } from "@/lib/coupons";
 import { notify } from "@/lib/notify";
 import { awaySellers } from "@/lib/seller-settings";
+import { acceptHours } from "@/lib/seller-orders";
 import { claimCampaign } from "@/lib/campaigns";
 import { logActivity } from "@/lib/activity";
 import { postWallet, WalletError } from "@/lib/wallet";
@@ -60,6 +61,7 @@ export async function GET() {
     }
   }
   return jsonOk({
+    ...(session.role === "admin" ? { acceptHours: await acceptHours() } : {}),
     orders: orders.map((o) =>
       toClientOrder(o, { returnWindowDays: windowDays, coinsExpected: expected.get(o.id) ?? 0 }),
     ),
