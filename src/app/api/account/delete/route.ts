@@ -42,6 +42,10 @@ export async function POST(req: Request) {
     prisma.cartItem.deleteMany({ where: { userId: id } }),
     prisma.notification.deleteMany({ where: { userId: id } }),
     prisma.activityLog.deleteMany({ where: { userId: id } }),
+    // A former seller: CNIC copies, certificates and business information go too.
+    prisma.sellerType.deleteMany({ where: { userId: id } }),
+    prisma.sellerModel.deleteMany({ where: { userId: id } }),
+    prisma.sellerHistory.deleteMany({ where: { userId: id } }),
     prisma.order.updateMany({
       where: { userId: id },
       data: { customerName: "Deleted customer", phone: null, addressLabel: "Removed" },

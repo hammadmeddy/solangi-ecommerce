@@ -1,3 +1,7 @@
+import type { ListingKind, ModelId, SellerTypeId } from "@/lib/marketplace";
+import type { ListingDetails } from "@/lib/listing-schema";
+import type { PriceTier } from "@/lib/pricing";
+
 export type SellerStoreStatus = "pending" | "approved" | "rejected" | "suspended";
 
 export type SellerStore = {
@@ -20,26 +24,62 @@ export type SellerApplication = {
   city: string;
   phone: string;
   cnic: string;
+  primaryType: SellerTypeId;
   bio: string;
   rejectionReason: string | null;
   appliedAt: string;
 };
 
-export type SellerListingStatus = "active" | "draft" | "out" | "pending" | "rejected";
+export type SellerListingStatus =
+  | "active"
+  | "draft"
+  | "out"
+  | "pending"
+  | "rejected"
+  /** Hidden by the seller */
+  | "inactive"
+  /** Taken down by the admin */
+  | "suspended"
+  /** Its marketplace model is not active */
+  | "paused";
 
 export type SellerListing = {
   id: string;
   name: string;
+  model: ModelId;
+  kind: ListingKind;
   categoryId: string;
   category: string;
   pricePkr: number;
+  salePricePkr: number | null;
+  saleStartsAt: string | null;
+  saleEndsAt: string | null;
+  priceTiers: PriceTier[];
   stock: number;
+  lowStockAt: number | null;
+  sku: string;
+  condition: string | null;
+  serviceArea: string;
   minQty: number | null;
   maxQty: number | null;
   status: SellerListingStatus;
   description: string;
   imageUrl?: string | null;
+  images: string[];
+  details: ListingDetails;
+  offers: {
+    model: ModelId;
+    pricePkr: number;
+    minQty: number | null;
+    maxQty: number | null;
+    priceTiers: PriceTier[];
+    status: string;
+    reviewNote: string | null;
+  }[];
   reviewNote?: string | null;
+  updatedAt: string;
+  /** Orders, units and revenue leave out cancelled orders */
+  stats: { views: number; orders: number; units: number; revenuePkr: number };
 };
 
 /** One order as the seller sees it: only their own lines. */
@@ -60,7 +100,7 @@ export type SellerOrder = {
   summary: string;
   courier: string | null;
   trackingNumber: string | null;
-  lines: { id: string; name: string; qty: number; pricePkr: number; itemStatus: string }[];
+  lines: { id: string; name: string; qty: number; pricePkr: number; itemStatus: string; model: string | null }[];
 };
 
 export type SellerEarnings = {

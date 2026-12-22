@@ -10,6 +10,8 @@ import { SellerApplyGate } from "./SellerApplyGate";
 const NAV = [
   { href: "/seller" as const, key: "navDashboard" as const },
   { href: "/seller/store" as const, key: "navStore" as const },
+  { href: "/seller/business" as const, key: "navBusiness" as const },
+  { href: "/seller/models" as const, key: "navModels" as const },
   { href: "/seller/listings" as const, key: "navListings" as const },
   { href: "/seller/orders" as const, key: "navOrders" as const },
   { href: "/seller/earnings" as const, key: "navEarnings" as const },

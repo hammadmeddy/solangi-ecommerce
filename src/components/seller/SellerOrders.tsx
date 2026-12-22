@@ -8,6 +8,7 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { useToast } from "@/components/ui/Toaster";
 import { EmptyState, FilterTabs, StatusPill } from "@/components/admin/AdminBits";
+import { MODELS } from "@/lib/marketplace";
 import { SellerShell } from "./SellerShell";
 
 type Tab = "open" | "done" | "all";
@@ -15,11 +16,16 @@ type Tab = "open" | "done" | "all";
 export function SellerOrders() {
   const t = useTranslations("Seller");
   const tc = useTranslations("Customer");
+  const tm = useTranslations("Market");
   const { user } = useAuth();
   const { orders, ready, advanceOrder } = useSeller();
   const { format } = useCurrency();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("open");
+  const [model, setModel] = useState("");
+  const [step, setStep] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [shipping, setShipping] = useState<{ id: string; courier: string; trackingNumber: string } | null>(null);
 
@@ -32,9 +38,16 @@ export function SellerOrders() {
   }
 
   const isOpen = (s: string) => s === "placed" || s === "packed" || s === "shipped";
-  const visible = orders.filter((o) =>
-    tab === "all" ? true : tab === "open" ? isOpen(o.orderStatus) : !isOpen(o.orderStatus),
+  const usedModels = MODELS.filter((m) => orders.some((o) => o.lines.some((l) => l.model === m)));
+  const visible = orders.filter(
+    (o) =>
+      (tab === "all" ? true : tab === "open" ? isOpen(o.orderStatus) : !isOpen(o.orderStatus)) &&
+      (!model || o.lines.some((l) => l.model === model)) &&
+      (!step || o.status === step) &&
+      (!from || o.placedAt >= from) &&
+      (!to || o.placedAt <= to),
   );
+  const field = "rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm";
 
   async function move(
     orderId: string,
@@ -68,6 +81,32 @@ export function SellerOrders() {
               { value: "all", label: t("tabAll") },
             ]}
           />
+          <div className="mb-4 flex flex-wrap items-end gap-2">
+            <select aria-label={tm("modelLabel")} value={model} onChange={(e) => setModel(e.target.value)} className={field}>
+              <option value="">{tm("allModels")}</option>
+              {usedModels.map((m) => (
+                <option key={m} value={m}>
+                  {tm(`model.${m}.short`)}
+                </option>
+              ))}
+            </select>
+            <select aria-label={tm("statusLabel")} value={step} onChange={(e) => setStep(e.target.value)} className={field}>
+              <option value="">{tm("allStatuses")}</option>
+              {["placed", "packed", "shipped", "delivered", "cancelled"].map((s) => (
+                <option key={s} value={s}>
+                  {tc(`status.${s}`)}
+                </option>
+              ))}
+            </select>
+            <label className="grid gap-1 text-xs font-medium">
+              {tm("dateFrom")}
+              <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={field} />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              {tm("dateTo")}
+              <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={field} />
+            </label>
+          </div>
           <p className="mb-4 text-sm text-[var(--muted)]">{t("ordersFlowNote")}</p>
           {visible.length === 0 ? (
             <EmptyState>{t("ordersEmpty")}</EmptyState>
@@ -89,6 +128,9 @@ export function SellerOrders() {
                         {order.lines.map((line) => (
                           <li key={line.id}>
                             {line.name} × {line.qty} · {format(line.pricePkr * line.qty)}
+                            {line.model ? (
+                              <span className="ms-1.5 rounded bg-[var(--mist)] px-1.5 py-0.5 text-[0.65rem] font-bold uppercase">{line.model}</span>
+                            ) : null}
                           </li>
                         ))}
                       </ul>

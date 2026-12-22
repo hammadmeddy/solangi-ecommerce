@@ -2,6 +2,9 @@ import { z } from "zod";
 import { qtyRuleProblem } from "@/lib/qty";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk, productToDemo } from "@/lib/api-map";
+import { listingImages, parseDetails } from "@/lib/listing-map";
+import { parseJson } from "@/lib/marketplace";
+import type { PriceTier } from "@/lib/pricing";
 import { requireRoles } from "@/lib/api-auth";
 
 const bodySchema = z.object({
@@ -27,10 +30,15 @@ export async function GET(req: Request) {
 
   const products = await prisma.product.findMany({
     where: {
-      ...(["active", "draft", "out", "pending", "rejected"].includes(status) ? { status } : {}),
+      // The review queue also shows live listings with an offer in another model waiting.
+      ...(status === "pending"
+        ? { AND: { OR: [{ status }, { status: { in: ["active", "out"] }, offers: { some: { status: "pending" } } }] } }
+        : ["active", "draft", "out", "rejected", "inactive", "suspended", "paused"].includes(status)
+          ? { status }
+          : {}),
       ...(q ? { OR: [{ name: { contains: q } }, { sellerName: { contains: q } }] } : {}),
     },
-    include: { category: true, seller: { select: { store: { select: { name: true, status: true } } } } },
+    include: { category: true, offers: true, seller: { select: { store: { select: { name: true, status: true } } } } },
     orderBy: { updatedAt: "desc" },
     take: 500,
   });
@@ -38,6 +46,27 @@ export async function GET(req: Request) {
   return jsonOk({
     products: products.map((product) => ({
       ...productToDemo(product),
+      // The saved values, not today's sale price or the limits across models: this feeds an edit form.
+      pricePkr: product.pricePkr,
+      minQty: product.minQty,
+      maxQty: product.maxQty,
+      model: product.model,
+      salePricePkr: product.salePricePkr,
+      saleStartsAt: product.saleStartsAt?.toISOString() ?? null,
+      saleEndsAt: product.saleEndsAt?.toISOString() ?? null,
+      priceTiers: parseJson<PriceTier[]>(product.priceTiers, []),
+      photos: listingImages(product),
+      sku: product.sku,
+      details: product.details ? parseDetails(product.details) : null,
+      offers: product.offers.map((o) => ({
+        id: o.id,
+        model: o.model,
+        pricePkr: o.pricePkr,
+        minQty: o.minQty,
+        maxQty: o.maxQty,
+        priceTiers: parseJson<PriceTier[]>(o.priceTiers, []),
+        status: o.status,
+      })),
       stock: product.stock,
       status: product.status,
       reviewNote: product.reviewNote,

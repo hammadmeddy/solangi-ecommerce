@@ -8,6 +8,8 @@ import { useSeller } from "@/components/providers/SellerProvider";
 import { AuthButton, AuthField } from "@/components/auth/AuthField";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { StatusPill } from "@/components/admin/AdminBits";
+import { UiDropdown } from "@/components/ui/UiDropdown";
+import { SELLER_TYPES, type SellerTypeId } from "@/lib/marketplace";
 
 /**
  * What a non-seller sees on /seller: the application form, or the status of
@@ -15,9 +17,10 @@ import { StatusPill } from "@/components/admin/AdminBits";
  */
 export function SellerApplyGate() {
   const t = useTranslations("Seller");
+  const tm = useTranslations("Market");
   const { user, updateUser } = useAuth();
   const { ready, application, apply } = useSeller();
-  const [form, setForm] = useState({ name: "", city: "", phone: "", cnic: "", bio: "" });
+  const [form, setForm] = useState({ name: "", city: "", phone: "", cnic: "", bio: "", primaryType: "retail" as SellerTypeId });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +33,7 @@ export function SellerApplyGate() {
         phone: application.phone,
         cnic: application.cnic,
         bio: application.bio,
+        primaryType: application.primaryType,
       });
     } else if (user) {
       setForm((f) => ({ ...f, name: f.name || `${user.name}'s Store`, phone: f.phone || user.phone }));
@@ -115,6 +119,19 @@ export function SellerApplyGate() {
                 minLength={2}
                 maxLength={80}
               />
+              <div>
+                <UiDropdown
+                  variant="field"
+                  ariaLabel={tm("applyType")}
+                  label={tm("applyType")}
+                  value={form.primaryType}
+                  options={SELLER_TYPES.map((x) => ({ value: x, label: tm(`type.${x}.name`) }))}
+                  onChange={(next) => setForm({ ...form, primaryType: next as SellerTypeId })}
+                />
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  {tm(`type.${form.primaryType}.body`)} {tm("applyTypeHint")}
+                </p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <AuthField
                   label={t("city")}

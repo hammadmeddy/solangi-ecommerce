@@ -1,69 +1,45 @@
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireApprovedSeller } from "@/lib/api-auth";
-import { nextListingStatus, stockLabelFor, toSellerListing } from "@/lib/listing-map";
-import { saveImageUpload } from "@/lib/uploads";
+import { toSellerListing } from "@/lib/listing-map";
 import { listingSchema } from "@/lib/listing-schema";
-import { qtyRuleProblem } from "@/lib/qty";
-
+import { LISTING_INCLUDE, ListingError, saveListing } from "@/lib/listing-save";
+import { ensureSellerDefaults } from "@/lib/seller-business";
 
 export async function GET() {
   const gate = await requireApprovedSeller();
   if (gate.error) return gate.error;
+  const sellerId = gate.session.sub;
+  await ensureSellerDefaults(sellerId);
 
-  const products = await prisma.product.findMany({
-    where: { sellerId: gate.session.sub },
-    include: { category: true },
-    orderBy: { updatedAt: "desc" },
-  });
-
-  return jsonOk({ listings: products.map(toSellerListing) });
+  const [products, sold] = await Promise.all([
+    prisma.product.findMany({ where: { sellerId }, include: LISTING_INCLUDE, orderBy: { updatedAt: "desc" } }),
+    prisma.orderItem.findMany({
+      where: { sellerId, productId: { not: null }, itemStatus: { not: "cancelled" } },
+      select: { productId: true, qty: true, pricePkr: true },
+    }),
+  ]);
+  const stats = new Map<string, { orders: number; units: number; revenuePkr: number }>();
+  for (const line of sold) {
+    const s = stats.get(line.productId!) ?? { orders: 0, units: 0, revenuePkr: 0 };
+    s.orders += 1;
+    s.units += line.qty;
+    s.revenuePkr += line.qty * line.pricePkr;
+    stats.set(line.productId!, s);
+  }
+  return jsonOk({ listings: products.map((p) => toSellerListing(p, stats.get(p.id))) });
 }
 
 export async function POST(req: Request) {
   const gate = await requireApprovedSeller();
   if (gate.error) return gate.error;
-
   const parsed = listingSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Check the listing fields", 400);
-  const qtyProblem = qtyRuleProblem(parsed.data.minQty, parsed.data.maxQty);
-  if (qtyProblem) return jsonError(qtyProblem, 400);
-
-  const input = parsed.data;
-  const category = await prisma.category.findUnique({ where: { id: input.categoryId } });
-  if (!category) return jsonError("Choose a valid category", 400);
-
-  const id = `listing-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  let imageUrl: string | null = null;
-  if (input.imageDataUrl) {
-    try {
-      imageUrl = await saveImageUpload("product", id, input.imageDataUrl);
-    } catch (err) {
-      return jsonError(err instanceof Error ? err.message : "Image upload failed", 400);
-    }
+  try {
+    const product = await saveListing({ id: gate.session.sub, name: gate.session.name }, parsed.data, null);
+    return jsonOk({ listing: toSellerListing(product!) }, { status: 201 });
+  } catch (err) {
+    if (err instanceof ListingError) return jsonError(err.message, err.status);
+    throw err;
   }
-
-  const store = await prisma.sellerStore.findUnique({ where: { userId: gate.session.sub } });
-  const status = nextListingStatus(null, { ...input, imageUrl });
-  const product = await prisma.product.create({
-    data: {
-      id,
-      name: input.name.trim(),
-      categoryId: category.id,
-      pricePkr: input.pricePkr,
-      description: input.description?.trim() || `${input.name.trim()} from ${store?.name ?? "Solangi"}.`,
-      sellerName: store?.name || gate.session.name,
-      stock: input.stock,
-      ...(input.minQty !== undefined ? { minQty: input.minQty } : {}),
-      ...(input.maxQty !== undefined ? { maxQty: input.maxQty } : {}),
-      stockLabel: stockLabelFor(input.stock, status),
-      status,
-      mode: "retail",
-      imageUrl,
-      sellerId: gate.session.sub,
-    },
-    include: { category: true },
-  });
-
-  return jsonOk({ listing: toSellerListing(product) }, { status: 201 });
 }

@@ -36,7 +36,7 @@ export default async function CategoryPage({
         categoryId: category.id,
         mode: "retail",
       },
-      include: { category: true },
+      include: { category: true, offers: true },
       orderBy: { name: "asc" },
       take: 80,
     });

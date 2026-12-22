@@ -6,11 +6,13 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useSeller } from "@/components/providers/SellerProvider";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
+import { MODELS } from "@/lib/marketplace";
 import { SellerShell } from "./SellerShell";
 
 export function SellerDashboard() {
   const t = useTranslations("Seller");
   const tc = useTranslations("Customer");
+  const tm = useTranslations("Market");
   const { user } = useAuth();
   const { store, listings, orders, earnings, ready } = useSeller();
   const { format } = useCurrency();
@@ -26,8 +28,15 @@ export function SellerDashboard() {
   const active = listings.filter((l) => l.status === "active").length;
   const pending = listings.filter((l) => l.status === "pending").length;
   const rejected = listings.filter((l) => l.status === "rejected").length;
-  const lowStock = listings.filter((l) => l.status === "active" && l.stock > 0 && l.stock < 5).length;
+  const lowStock = listings.filter((l) => l.status === "active" && l.kind === "product" && l.stock > 0 && l.stock <= (l.lowStockAt ?? 4)).length;
   const toPack = orders.filter((o) => o.status === "placed").length;
+  const byModel = MODELS.map((model) => ({
+    model,
+    listings: listings.filter(
+      (l) => l.status === "active" && (l.model === model || l.offers.some((o) => o.model === model && o.status === "active")),
+    ).length,
+    orders: orders.filter((o) => o.lines.some((l) => l.model === model)).length,
+  })).filter((m) => m.listings || m.orders);
   const openOrders = orders.filter(
     (o) => o.orderStatus === "placed" || o.orderStatus === "packed" || o.orderStatus === "shipped",
   );
@@ -85,6 +94,22 @@ export function SellerDashboard() {
               {t("editStore")} →
             </Link>
           </div>
+
+          {byModel.length ? (
+            <section className="mb-8">
+              <h2 className="mb-3 font-display text-xl font-semibold">{tm("byModel")}</h2>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {byModel.map((m) => (
+                  <li key={m.model} className="rounded-xl border border-[var(--line)] px-4 py-3 text-sm">
+                    <Link href={`/seller/listings?model=${m.model}`} className="font-semibold hover:underline">
+                      {tm(`model.${m.model}.name`)}
+                    </Link>
+                    <p className="text-[var(--muted)]">{tm("byModelRow", { listings: m.listings, orders: m.orders })}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <div className="mb-6">
             <div className="mb-3 flex items-center justify-between">

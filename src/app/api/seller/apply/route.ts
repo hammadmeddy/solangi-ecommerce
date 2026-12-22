@@ -4,6 +4,7 @@ import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
 import { slugify } from "@/lib/seller-store";
 import type { SellerApplication } from "@/lib/seller";
+import { SELLER_TYPES, type SellerTypeId } from "@/lib/marketplace";
 
 function toApplication(row: {
   status: string;
@@ -11,6 +12,7 @@ function toApplication(row: {
   city: string;
   phone: string;
   cnic: string | null;
+  primaryType: string;
   bio: string;
   rejectionReason: string | null;
   appliedAt: Date;
@@ -21,6 +23,7 @@ function toApplication(row: {
     city: row.city,
     phone: row.phone,
     cnic: row.cnic ?? "",
+    primaryType: row.primaryType as SellerTypeId,
     bio: row.bio,
     rejectionReason: row.rejectionReason,
     appliedAt: row.appliedAt.toISOString(),
@@ -42,6 +45,7 @@ const applySchema = z.object({
   /** Pakistani CNIC: 13 digits, dashes optional */
   cnic: z.string().regex(/^\d{5}-?\d{7}-?\d$/, "Enter a valid CNIC"),
   bio: z.string().min(10).max(600),
+  primaryType: z.enum(SELLER_TYPES).default("retail"),
 });
 
 /** Submit (or re-submit after rejection). Admin approves it in /admin/sellers. */
@@ -75,6 +79,7 @@ export async function POST(req: Request) {
     phone: input.phone.replace(/\s/g, ""),
     cnic: input.cnic.replace(/-/g, "").replace(/^(\d{5})(\d{7})(\d)$/, "$1-$2-$3"),
     bio: input.bio.trim(),
+    primaryType: input.primaryType,
     status: "pending",
     rejectionReason: null,
     appliedAt: new Date(),

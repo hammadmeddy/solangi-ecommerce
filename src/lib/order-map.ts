@@ -75,14 +75,16 @@ export function toClientOrder(
 export type ClientOrder = ReturnType<typeof toClientOrder>;
 
 /**
- * Commission % on a seller's product: the seller's own rate if the admin set
- * one, else the product category's rate, else the site default.
+ * Commission % on a seller's product. The first rate the admin has set wins:
+ * the seller's own, the marketplace model in this category, the model, the
+ * category, then the site default.
  * Solangi's own products (no seller) carry no commission.
  */
 export async function commissionPctFor(
   sellerId: string | null,
   categoryId?: string | null,
   tx: Prisma.TransactionClient = prisma,
+  model?: string | null,
 ): Promise<number> {
   if (!sellerId) return 0;
   const store = await tx.sellerStore.findUnique({
@@ -90,6 +92,13 @@ export async function commissionPctFor(
     select: { commissionPct: true },
   });
   if (store?.commissionPct != null) return store.commissionPct;
+  if (model) {
+    const rules = await tx.modelCommission.findMany({
+      where: { model, categoryId: { in: ["", ...(categoryId ? [categoryId] : [])] } },
+    });
+    const rule = rules.find((r) => r.categoryId !== "") ?? rules[0];
+    if (rule) return rule.commissionPct;
+  }
   if (categoryId) {
     const category = await tx.category.findUnique({
       where: { id: categoryId },

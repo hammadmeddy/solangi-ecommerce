@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { useCart } from "@/components/providers/CartProvider";
-import { CategoryMedia } from "@/components/media/CategoryIcon";
 import { useToast } from "@/components/ui/Toaster";
 import { modeLabel } from "@/lib/modes-catalog";
 import { productMode, type DemoProduct } from "@/lib/products";
@@ -13,9 +12,12 @@ import { ProductReviews } from "./ProductReviews";
 import { WishlistButton } from "./WishlistButton";
 import { QtyStepper } from "./QtyStepper";
 import { qtyLimits } from "@/lib/qty";
+import { qtyProblem, unitPriceFor } from "@/lib/cart-price";
+import { ProductGallery, ProductSpecs, QuantityPrices } from "./ProductExtras";
 
 export function ProductDetail({ product }: { product: DemoProduct }) {
   const t = useTranslations("Catalog");
+  const tl = useTranslations("Listing");
   const { format } = useCurrency();
   const { addProduct } = useCart();
   const toast = useToast();
@@ -27,6 +29,23 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
   const [qty, setQty] = useState(limits.min);
   const isService = mode === "services";
   const modeHref = `/mode/${mode}`;
+  // Hourly and daily services are booked for a number of hours or days.
+  const per = isService && (product.details?.pricing === "hourly" || product.details?.pricing === "daily") ? product.details.pricing : null;
+  const unit = unitPriceFor(product, qty);
+  const problem = qtyProblem(product, qty);
+
+  // One view per visit, for the seller's statistics.
+  useEffect(() => {
+    if (!product.sellerOwned) return;
+    try {
+      const key = `solangi-viewed-${product.id}`;
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* count it anyway */
+    }
+    void fetch(`/api/products/${encodeURIComponent(product.id)}/view`, { method: "POST" }).catch(() => undefined);
+  }, [product.id, product.sellerOwned]);
 
   function onAdd() {
     addProduct(product, qty);
@@ -50,21 +69,7 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-2 lg:items-start">
-        <div className="relative min-h-[360px] overflow-hidden rounded-2xl border border-[var(--line)]">
-          {product.discountLabel ? (
-            <span className="absolute left-4 top-4 z-10 rounded bg-[var(--sale)] px-2.5 py-1 text-xs font-bold text-white">
-              {product.discountLabel}
-            </span>
-          ) : null}
-          <CategoryMedia
-            categoryId={product.categoryId}
-            productId={product.id}
-            src={product.imageUrl}
-            label={product.name}
-            size="lg"
-            className="h-full min-h-[360px] w-full"
-          />
-        </div>
+        <ProductGallery product={product} />
 
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">
@@ -75,7 +80,8 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
           </h1>
           <div className="mb-4 text-[var(--gold)] tracking-wide">{stars}</div>
           <div className="mb-6 flex items-baseline gap-3">
-            <span className="text-3xl font-bold">{format(product.pricePkr)}</span>
+            <span className="text-3xl font-bold">{format(unit)}</span>
+            {per ? <span className="text-sm text-[var(--muted)]">{tl(`per.${per}`)}</span> : null}
             {product.oldPricePkr ? (
               <span className="text-lg text-[var(--muted)] line-through">
                 {format(product.oldPricePkr)}
@@ -107,7 +113,7 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
             {product.condition ? (
               <div className="flex gap-2">
                 <dt className="font-semibold text-[var(--ink)]">{t("condition")}:</dt>
-                <dd className="text-[var(--muted)]">{product.condition}</dd>
+                <dd className="text-[var(--muted)]">{["new", "used", "refurbished"].includes(product.condition) ? tl(`conditionType.${product.condition}`) : product.condition}</dd>
               </div>
             ) : null}
             {product.serviceArea ? (
@@ -117,26 +123,31 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
               </div>
             ) : null}
           </dl>
-          {!isService ? (
+          <QuantityPrices product={product} qty={qty} />
+          {!isService || per ? (
             <div className="mb-4 flex flex-wrap items-center gap-3">
-              <span className="text-sm font-semibold">{t("qtyLabel")}</span>
+              <span className="text-sm font-semibold">{per ? tl(`count.${per}`) : t("qtyLabel")}</span>
               <QtyStepper value={qty} min={limits.min} max={limits.max} onChange={setQty} />
               <span className="text-xs text-[var(--muted)]">
                 {[
                   limits.min > 1 ? t("qtyMinNote", { n: limits.min }) : null,
                   product.maxQty ? t("qtyMaxNote", { n: product.maxQty }) : null,
-                  typeof product.stock === "number" && product.stock <= 10 ? t("qtyLeft", { n: product.stock }) : null,
+                  !isService && typeof product.stock === "number" && product.stock <= 10 ? t("qtyLeft", { n: product.stock }) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
             </div>
           ) : null}
+          {problem ? (
+            <p className="mb-3 text-sm font-medium text-[var(--sale)]">{t("qtyNotAllowed", { allowed: problem })}</p>
+          ) : null}
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
+              disabled={Boolean(problem)}
               onClick={onAdd}
-              className="inline-flex rounded-full bg-[var(--ink)] px-5 py-3 text-sm font-semibold text-[var(--cream)] hover:bg-[var(--teal)]"
+              className="inline-flex rounded-full bg-[var(--ink)] px-5 py-3 text-sm font-semibold text-[var(--cream)] hover:bg-[var(--teal)] disabled:opacity-50"
             >
               {added
                 ? t("added")
@@ -148,12 +159,13 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
             </button>
             <button
               type="button"
+              disabled={Boolean(problem)}
               onClick={() => {
                 addProduct(product, qty);
                 toast.success(t("added"), t("addedDetail"));
                 router.push("/checkout");
               }}
-              className="inline-flex rounded-full border border-[var(--line)] px-5 py-3 text-sm font-semibold hover:border-[var(--teal)] hover:text-[var(--teal)]"
+              className="inline-flex rounded-full border border-[var(--line)] px-5 py-3 text-sm font-semibold hover:border-[var(--teal)] hover:text-[var(--teal)] disabled:opacity-50"
             >
               {isService ? t("bookNow") : t("buyNow")}
             </button>
@@ -170,6 +182,7 @@ export function ProductDetail({ product }: { product: DemoProduct }) {
           </p>
         </div>
       </div>
+      <ProductSpecs product={product} />
       <ProductReviews productId={product.id} />
     </div>
   );

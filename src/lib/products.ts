@@ -1,4 +1,6 @@
 import type { ModeId } from "@/lib/categories";
+import type { PriceOption } from "@/lib/pricing";
+import type { ListingDetails } from "@/lib/listing-schema";
 
 export type DemoProduct = {
   id: string;
@@ -21,6 +23,13 @@ export type DemoProduct = {
   condition?: string;
   serviceArea?: string;
   imageUrl?: string;
+  /** All photos, main one first (only when there is more than one) */
+  images?: string[];
+  /** Ways to buy it, when the unit price or limits depend on the quantity */
+  options?: PriceOption[];
+  /** Shop sections this product also shows in, through approved offers in other models */
+  alsoIn?: { mode: ModeId; pricePkr: number; minQty: number }[];
+  details?: ListingDetails;
   /** True when a seller account owns the row. */
   sellerOwned?: boolean;
 };

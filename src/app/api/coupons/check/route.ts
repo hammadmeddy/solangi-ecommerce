@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
 import { checkCoupon, CouponError } from "@/lib/coupons";
+import { priceOptions, quote } from "@/lib/pricing";
 
 const bodySchema = z.object({
   code: z.string().trim().min(1).max(40),
@@ -20,11 +21,11 @@ export async function POST(req: Request) {
 
   const products = await prisma.product.findMany({
     where: { id: { in: parsed.data.lines.map((l) => l.productId) } },
-    select: { id: true, pricePkr: true },
+    include: { offers: true },
   });
-  const price = new Map(products.map((p) => [p.id, p.pricePkr]));
+  const options = new Map(products.map((p) => [p.id, priceOptions(p)]));
   const subtotalPkr = parsed.data.lines.reduce(
-    (sum, l) => sum + (price.get(l.productId) ?? 0) * l.qty,
+    (sum, l) => sum + (quote(options.get(l.productId) ?? [], l.qty)?.unitPkr ?? 0) * l.qty,
     0,
   );
 

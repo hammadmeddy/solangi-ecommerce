@@ -71,7 +71,14 @@ export function usePublicCatalog(initialProducts?: DemoProduct[]) {
 
   const byMode = useCallback(
     (mode: ModeId) =>
-      catalog.filter((product) => (product.mode ?? "retail") === mode),
+      catalog.flatMap((product) => {
+        if ((product.mode ?? "retail") === mode) return [product];
+        // Also sold here through an offer in another marketplace model: show that price.
+        const offer = product.alsoIn?.find((o) => o.mode === mode);
+        return offer
+          ? [{ ...product, mode, pricePkr: offer.pricePkr, minQty: offer.minQty, oldPricePkr: undefined, discountLabel: undefined }]
+          : [];
+      }),
     [catalog],
   );
 

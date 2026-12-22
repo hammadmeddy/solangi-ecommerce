@@ -8,6 +8,7 @@ import { checkCoupon, claimCoupon, CouponError } from "@/lib/coupons";
 import { notify } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
 import { postWallet, WalletError } from "@/lib/wallet";
+import { allowedText, priceOptions, quote } from "@/lib/pricing";
 import { CoinError, coinSettings, postCoins, redeemable } from "@/lib/coins";
 
 // Prices, totals and sellers are worked out here from the database. The
@@ -72,10 +73,12 @@ export async function POST(req: Request) {
     qtyById.set(line.productId, (qtyById.get(line.productId) ?? 0) + line.qty);
   }
 
+  const lowStock: { sellerId: string; name: string; left: number }[] = [];
   try {
     const order = await prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { id: { in: [...qtyById.keys()] } },
+        include: { offers: true },
       });
       const byId = new Map(products.map((p) => [p.id, p]));
 
@@ -86,6 +89,7 @@ export async function POST(req: Request) {
         pricePkr: number;
         sellerId: string | null;
         commissionPkr: number;
+        model: string | null;
       }[] = [];
 
       for (const [productId, qty] of qtyById) {
@@ -93,11 +97,15 @@ export async function POST(req: Request) {
         if (!product || product.status !== "active") {
           throw new OrderError(`${product?.name ?? "A product"} is no longer available`);
         }
-        if (product.minQty && qty < product.minQty) {
-          throw new OrderError(`${product.name}: order at least ${product.minQty}`);
-        }
-        if (product.maxQty && qty > product.maxQty) {
-          throw new OrderError(`${product.name}: at most ${product.maxQty} per order`);
+        const options = priceOptions(product);
+        const price = quote(options, qty);
+        if (!price) {
+          if (options.length > 1) throw new OrderError(`${product.name}: order ${allowedText(options)}`);
+          throw new OrderError(
+            qty < options[0].min
+              ? `${product.name}: order at least ${options[0].min}`
+              : `${product.name}: at most ${options[0].max} per order`,
+          );
         }
         if (product.stock < qty) {
           throw new OrderError(
@@ -120,14 +128,19 @@ export async function POST(req: Request) {
           });
         }
 
-        const pct = await commissionPctFor(product.sellerId, product.categoryId, tx);
-        const lineTotal = product.pricePkr * qty;
+        if (product.sellerId && (left === 0 || (product.lowStockAt != null && left <= product.lowStockAt))) {
+          lowStock.push({ sellerId: product.sellerId, name: product.name, left });
+        }
+
+        const pct = await commissionPctFor(product.sellerId, product.categoryId, tx, price.model);
+        const lineTotal = price.unitPkr * qty;
         items.push({
           productId,
           name: product.name,
           qty,
-          pricePkr: product.pricePkr,
+          pricePkr: price.unitPkr,
           sellerId: product.sellerId,
+          model: price.model,
           commissionPkr: Math.round((lineTotal * pct) / 100),
         });
       }
@@ -225,6 +238,13 @@ export async function POST(req: Request) {
         totalPkr: order.totalPkr,
         walletPaidPkr: order.walletPaidPkr,
       });
+    }
+
+    for (const sellerId of new Set(order.items.map((i) => i.sellerId))) {
+      await notify(sellerId, { type: "seller_update", what: "order", name: order.publicId, status: "new" });
+    }
+    for (const s of lowStock) {
+      await notify(s.sellerId, { type: "seller_update", what: "stock", name: s.name, status: s.left === 0 ? "out" : "low", left: s.left });
     }
 
     return jsonOk({ order: toClientOrder(order) });

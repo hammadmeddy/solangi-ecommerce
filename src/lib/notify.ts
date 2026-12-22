@@ -22,6 +22,8 @@ export type NotificationData =
   | { type: "withdrawal_update"; withdrawal: string; status: string; amountPkr: number; note?: string }
   | { type: "ticket_reply"; ticket: string; subject: string }
   | { type: "review_update"; product: string; productId: string; status: string }
+  /** For sellers: a decision on a listing, business type or model, a new order, or low stock */
+  | { type: "seller_update"; what: "listing" | "type" | "model" | "order" | "stock"; name: string; status: string; note?: string; left?: number }
   | { type: "security"; event: "password" | "phone" | "email"; value?: string };
 
 function linkFor(n: NotificationData) {
@@ -44,6 +46,8 @@ function linkFor(n: NotificationData) {
       return `/account/support?t=${n.ticket}`;
     case "review_update":
       return `/product/${n.productId}`;
+    case "seller_update":
+      return { listing: "/seller/listings", stock: "/seller/listings", order: "/seller/orders", type: "/seller/business", model: "/seller/models" }[n.what];
     case "security":
       return "/account/settings";
   }
@@ -130,6 +134,25 @@ function emailFor(n: NotificationData): Message | null {
       };
     case "review_update":
       return null;
+    case "seller_update": {
+      if (n.what !== "type" && n.what !== "model") return null; // listings have their own email
+      const what = n.what === "type" ? `${n.name} seller type` : `${n.name} marketplace model`;
+      const words: Record<string, string> = {
+        approved: "is approved",
+        rejected: "was not approved",
+        info_required: "needs more information",
+        suspended: "is suspended",
+        removed: "was removed",
+      };
+      if (!words[n.status]) return null;
+      return {
+        subject: `Your ${what} ${words[n.status]}`,
+        heading: `Your ${what} ${words[n.status]}`,
+        lines: [],
+        note: n.note || null,
+        cta: { label: "Open your seller panel", path: n.what === "type" ? "/en/seller/business" : "/en/seller/models" },
+      };
+    }
     case "coins_earned":
     case "referral_bonus":
       return null;
