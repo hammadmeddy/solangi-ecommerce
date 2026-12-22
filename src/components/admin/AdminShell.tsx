@@ -11,6 +11,7 @@ const NAV = [
   { href: "/admin" as const, key: "navDashboard" as const },
   { href: "/admin/orders" as const, key: "navOrders" as const },
   { href: "/admin/sellers" as const, key: "navSellers" as const },
+  { href: "/admin/seller-types" as const, key: "navSellerTypes" as const },
   { href: "/admin/moderation" as const, key: "navModeration" as const },
   { href: "/admin/payouts" as const, key: "navPayouts" as const },
   { href: "/admin/returns" as const, key: "navReturns" as const },

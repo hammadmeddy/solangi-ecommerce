@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
+import { ensureSellerDefaults } from "@/lib/seller-business";
 import { slugify } from "@/lib/seller-store";
 import { notifyStoreDecision, type EmailResult, type StoreDecision } from "@/lib/decision-mail";
 
@@ -56,6 +57,7 @@ export async function PATCH(req: Request, { params }: Params) {
         }),
         prisma.user.update({ where: { id: store.userId }, data: { role: "seller" } }),
       ]);
+      await ensureSellerDefaults(store.userId);
       if (store.status !== "approved") {
         decision = body.action === "reinstate" || store.status === "suspended" ? "reinstated" : "approved";
       }

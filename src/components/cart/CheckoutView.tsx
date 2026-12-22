@@ -11,6 +11,7 @@ import { AuthButton } from "@/components/auth/AuthField";
 import { useToast } from "@/components/ui/Toaster";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 import { apiGet, apiPost } from "@/lib/api-client";
+import { useLiveCart } from "./useLiveCart";
 import type { CustomerCoupon } from "@/lib/customer-coupons";
 
 type AppliedCoupon = { code: string; discountPkr: number; description: string };
@@ -19,6 +20,8 @@ export function CheckoutView() {
   const t = useTranslations("Cart");
   const { user, ready: authReady } = useAuth();
   const { ready, lines, subtotalPkr, placeOrder } = useCart();
+  // Refreshes unit prices, so the total here is what the server will charge.
+  useLiveCart();
   const { addresses, ready: customerReady } = useCustomer();
   const { format } = useCurrency();
   const toast = useToast();

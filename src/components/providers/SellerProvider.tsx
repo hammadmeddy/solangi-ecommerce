@@ -18,20 +18,12 @@ import {
   type SellerStore,
 } from "@/lib/seller";
 import { apiGet, apiSend } from "@/lib/api-client";
+import type { ListingBody } from "@/lib/listing-schema";
+import type { SellerTypeId } from "@/lib/marketplace";
 import { useAuth } from "./AuthProvider";
 
-export type ListingInput = {
-  id?: string;
-  name: string;
-  categoryId: string;
-  pricePkr: number;
-  stock: number;
-  minQty?: number | null;
-  maxQty?: number | null;
-  description: string;
-  draft: boolean;
-  imageDataUrl?: string;
-};
+/** What the listing form sends; an id means it edits that listing. */
+export type ListingInput = ListingBody & { id?: string };
 
 export type ApplicationInput = {
   name: string;
@@ -39,6 +31,7 @@ export type ApplicationInput = {
   phone: string;
   cnic: string;
   bio: string;
+  primaryType: SellerTypeId;
 };
 
 type SellerContextValue = {
@@ -50,6 +43,8 @@ type SellerContextValue = {
   saveStore: (store: SellerStore) => Promise<void>;
   listings: SellerListing[];
   saveListing: (input: ListingInput) => Promise<SellerListing>;
+  /** Hide an approved listing from the shop, or show it again */
+  setListingVisible: (id: string, visible: boolean) => Promise<void>;
   removeListing: (id: string) => Promise<void>;
   orders: SellerOrder[];
   advanceOrder: (
@@ -150,9 +145,14 @@ export function SellerProvider({ children }: { children: React.ReactNode }) {
     const saved = res.listing;
     setListings((prev) => {
       const exists = prev.some((item) => item.id === saved.id);
-      return exists ? prev.map((item) => (item.id === saved.id ? saved : item)) : [saved, ...prev];
+      return exists ? prev.map((item) => (item.id === saved.id ? { ...saved, stats: item.stats } : item)) : [saved, ...prev];
     });
     return saved;
+  }, []);
+
+  const setListingVisible = useCallback(async (id: string, visible: boolean) => {
+    const res = await apiSend<{ listing: SellerListing }>("PATCH", `/api/seller/listings/${id}/status`, { visible });
+    setListings((prev) => prev.map((item) => (item.id === id ? { ...res.listing, stats: item.stats } : item)));
   }, []);
 
   const removeListing = useCallback(async (id: string) => {
@@ -182,13 +182,14 @@ export function SellerProvider({ children }: { children: React.ReactNode }) {
       saveStore,
       listings,
       saveListing,
+      setListingVisible,
       removeListing,
       orders,
       advanceOrder,
       earnings,
       refresh: load,
     }),
-    [ready, application, apply, store, saveStore, listings, saveListing, removeListing, orders, advanceOrder, earnings, load],
+    [ready, application, apply, store, saveStore, listings, saveListing, setListingVisible, removeListing, orders, advanceOrder, earnings, load],
   );
 
   return <SellerContext.Provider value={value}>{children}</SellerContext.Provider>;

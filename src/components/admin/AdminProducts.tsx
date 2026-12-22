@@ -156,6 +156,9 @@ export function AdminProducts() {
               { value: "out", label: t("statusOut") },
               { value: "pending", label: t("statusPending") },
               { value: "rejected", label: t("statusRejected") },
+              { value: "suspended", label: t("statusSuspended") },
+              { value: "inactive", label: t("statusInactive") },
+              { value: "paused", label: t("statusPaused") },
             ]}
             onChange={(status) => setForm({ ...form, status })}
           />
@@ -186,7 +189,7 @@ export function AdminProducts() {
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{product.name}</p>
               <p className="text-xs text-[var(--muted)]">
-                {product.status} · {product.mode} · {t("stock")} {product.stock} · {format(product.pricePkr)}
+                {product.status} · {product.mode} · {product.stock < 1_000_000 ? `${t("stock")} ${product.stock} · ` : ""} {format(product.pricePkr)}
               </p>
             </div>
             <div className="flex gap-3 text-xs font-semibold">

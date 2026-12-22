@@ -20,6 +20,7 @@ type Note = {
 
 export function CustomerNotifications() {
   const t = useTranslations("Customer");
+  const tm = useTranslations("Market");
   const { format } = useCurrency();
   const [rows, setRows] = useState<Note[] | null>(null);
   const [error, setError] = useState("");
@@ -95,6 +96,11 @@ export function CustomerNotifications() {
         return t(status === "approved" ? "notif.review_approved" : "notif.review_rejected", {
           product: String(d.product ?? ""),
         });
+      case "seller_update": {
+        const key = `notif.${d.what}_${status}`;
+        // Types and listings carry their saved name; models a short code.
+        return tm.has(key) ? tm(key, { name: String(d.name ?? ""), n: Number(d.left ?? 0) }) + (d.note ? ` · ${d.note}` : "") : String(d.name ?? n.type);
+      }
       case "security":
         return d.event === "phone"
           ? t("notif.security_phone", { value: String(d.value ?? "") })

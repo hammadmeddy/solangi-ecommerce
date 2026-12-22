@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { apiGet } from "@/lib/api-client";
-import { qtyLimits } from "@/lib/qty";
-import type { DemoProduct } from "@/lib/products";
+import { useLiveCart } from "./useLiveCart";
 import { QtyStepper } from "@/components/catalog/QtyStepper";
 import { Link } from "@/i18n/navigation";
 import { useCart } from "@/components/providers/CartProvider";
@@ -14,26 +11,9 @@ import { PremiumLoader } from "@/components/ui/PremiumLoader";
 
 export function CartView() {
   const t = useTranslations("Cart");
-  const { ready, lines, subtotalPkr, setQty, removeLine } = useCart();
+  const { ready, lines, subtotalPkr, removeLine } = useCart();
+  const { limits, problems, changeQty } = useLiveCart();
   const { format } = useCurrency();
-  const [limits, setLimits] = useState<Record<string, { min: number; max: number }>>({});
-  const idsKey = lines.map((l) => l.productId).sort().join(",");
-
-  // Each product's min / max per order and stock, for the quantity pickers.
-  useEffect(() => {
-    if (!idsKey) return;
-    apiGet<{ products: DemoProduct[] }>(`/api/products?ids=${encodeURIComponent(idsKey)}`)
-      .then((d) => setLimits(Object.fromEntries(d.products.map((p) => [p.id, qtyLimits(p)]))))
-      .catch(() => undefined);
-  }, [idsKey]);
-
-  // Bring a quantity back inside the limits (e.g. stock went down since it was added).
-  useEffect(() => {
-    for (const line of lines) {
-      const l = limits[line.productId];
-      if (l && (line.qty < l.min || line.qty > l.max)) setQty(line.productId, Math.min(l.max, Math.max(l.min, line.qty)));
-    }
-  }, [limits, lines, setQty]);
 
   if (!ready) {
     return (
@@ -90,7 +70,7 @@ export function CartView() {
                         value={line.qty}
                         min={limits[line.productId]?.min ?? 1}
                         max={limits[line.productId]?.max ?? 999}
-                        onChange={(q) => setQty(line.productId, q)}
+                        onChange={(q) => changeQty(line.productId, q)}
                       />
                     </div>
                     <button
@@ -105,6 +85,11 @@ export function CartView() {
                 <p className="mt-2 text-sm text-[var(--muted)]">
                   {t("lineTotal")}: {format(line.pricePkr * line.qty)}
                 </p>
+                {problems[line.productId] ? (
+                  <p className="mt-1 text-sm font-medium text-[var(--sale)]">
+                    {t("qtyNotAllowed", { allowed: problems[line.productId] })}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>

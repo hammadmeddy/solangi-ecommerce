@@ -52,6 +52,7 @@ export function toSellerOrder(order: Order & { items: OrderItem[] }, sellerId: s
       qty: i.qty,
       pricePkr: i.pricePkr,
       itemStatus: i.itemStatus,
+      model: i.model,
     })),
   };
 }

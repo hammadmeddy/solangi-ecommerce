@@ -26,6 +26,7 @@ import {
   type LocalCart,
 } from "@/lib/cart-sync";
 import type { DemoProduct } from "@/lib/products";
+import { unitPriceFor } from "@/lib/cart-price";
 import { apiGet, apiPost, apiSend } from "@/lib/api-client";
 import { useAuth } from "./AuthProvider";
 
@@ -35,7 +36,8 @@ type CartContextValue = {
   count: number;
   subtotalPkr: number;
   addProduct: (product: DemoProduct, qty?: number) => void;
-  setQty: (productId: string, qty: number) => void;
+  /** `pricePkr`: the unit price for the new quantity, when it is known */
+  setQty: (productId: string, qty: number, pricePkr?: number) => void;
   removeLine: (productId: string) => void;
   clearCart: () => void;
   placedOrders: PlacedOrder[];
@@ -224,7 +226,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const existing = prev.find((l) => l.productId === product.id);
         if (existing) {
           return prev.map((l) =>
-            l.productId === product.id ? { ...l, qty: l.qty + qty } : l,
+            l.productId === product.id
+              ? { ...l, qty: l.qty + qty, pricePkr: unitPriceFor(product, l.qty + qty) }
+              : l,
           );
         }
         return [
@@ -234,7 +238,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             name: product.name,
             category: product.category,
             categoryId: product.categoryId,
-            pricePkr: product.pricePkr,
+            pricePkr: unitPriceFor(product, qty),
             qty,
           },
         ];
@@ -244,12 +248,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setQty = useCallback(
-    (productId: string, qty: number) => {
+    (productId: string, qty: number, pricePkr?: number) => {
       const nextQty = Math.max(0, Math.floor(qty));
       applyLines((prev) =>
         nextQty === 0
           ? prev.filter((l) => l.productId !== productId)
-          : prev.map((l) => (l.productId === productId ? { ...l, qty: nextQty } : l)),
+          : prev.map((l) => (l.productId === productId ? { ...l, qty: nextQty, ...(pricePkr != null ? { pricePkr } : {}) } : l)),
       );
     },
     [applyLines],

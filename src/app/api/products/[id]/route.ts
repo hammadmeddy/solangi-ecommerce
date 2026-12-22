@@ -8,7 +8,7 @@ export async function GET(
   const { id } = await ctx.params;
   const product = await prisma.product.findUnique({
     where: { id },
-    include: { category: true },
+    include: { category: true, offers: true },
   });
   if (!product || product.status !== "active") {
     return jsonError("Product not found", 404);

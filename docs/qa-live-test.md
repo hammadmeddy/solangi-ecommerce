@@ -185,6 +185,17 @@ How coins work: when an order is **delivered**, the buyer gets 20% of Solangi's 
 9. Delete the listing. The shop no longer shows it.
 10. Customer A opens https://solangiecommerce.com/en/seller and is sent to their account. A suspended seller loses access straight away.
 
+### Business types, marketplace models and listings
+
+1. Seller → **Business types**: add a second type, fill it in, upload a CNIC file and send it for approval. It locks while being reviewed.
+2. Admin → **Seller types & models**: open the document, then ask for more information. The seller gets a notification with your note. The seller sends it again; approve it.
+3. Seller → **Marketplace models**: ask for a model. Admin approves it. Switching a model off takes its listings out of the shop; switching it on brings them back.
+4. Seller → **Listings → Add listing**: go through the five steps with two photos, a sale price, a quantity price and a second model. Close the page halfway and come back: it offers to continue.
+5. Admin → **Listing review**: publish the listing, then approve the extra model separately.
+6. As a customer, change the quantity on the product page: the price follows the table. The cart, checkout and order show the same price.
+7. Seller → **Listings → Import from a file**: download the template, add a row with a mistake and one without. The check explains the mistake; only the good row is imported.
+8. Admin → **Seller types & models → Commission by marketplace model**: set a rate; the next order in that model uses it.
+
 ## 15. Admin — everything else
 
 1. **Dashboard:** the queues show open orders, returns, support requests, withdrawals, pending rewards and coin cash-outs.
@@ -242,3 +253,6 @@ SBI Coins and ranks are built, but they live under My SBI Coins (step 13), not o
 - Codes by SMS (sign-up, two-step and email-change codes go by email only)
 - Affiliate commissions and investor accounts
 - Emails in Urdu (in-app alerts follow the site language; emails are English)
+- Product variations (size, colour), delivery charges at checkout, price quotes and a booking calendar for services
+- Uploading video files (sellers add a link), Excel files (CSV only) and photos in bulk import
+- Stock movement history, date-range listing reports, and business-buyer records and inquiries

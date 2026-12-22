@@ -68,6 +68,10 @@ model User {
   coinWithdrawals CoinWithdrawal[]
   sessions        UserSession[]
   passwordResets  PasswordReset[]
+  sellerTypes     SellerType[]
+  sellerModels    SellerModel[]
+  sellerDocuments SellerDocument[]
+  sellerHistory   SellerHistory[]
 }
 
 /// One signed-in browser or device ("Active devices"). Revoking it signs that device out.
@@ -156,9 +160,27 @@ model Product {
   condition     String?
   serviceArea   String?
   imageUrl      String?
-  /// pending | active | rejected | draft | out
+  /// pending | active | rejected | draft | out | inactive (hidden by the seller) |
+  /// suspended (by the admin) | paused (its marketplace model is not active)
   status        String      @default("active")
   reviewNote    String?
+  /// Marketplace model of a seller's listing: c2c | c2b | b2c | b2b | d2c (null = Solangi's own product)
+  model         String?
+  sku           String?
+  /// Sale price, used between the two dates (either may be empty)
+  salePricePkr  Int?
+  saleStartsAt  DateTime?
+  saleEndsAt    DateTime?
+  /// JSON [{minQty, pricePkr}]: cheaper unit prices for larger quantities
+  priceTiers    String?     @db.Text
+  /// JSON array of photo URLs in order; the first one is also imageUrl
+  images        String?     @db.Text
+  /// JSON ListingDetails: brand, specs, video, delivery and service information
+  details       String?     @db.Text
+  /// Alert the seller when stock falls to this number
+  lowStockAt    Int?
+  views         Int         @default(0)
+  offers        ProductOffer[]
   sellerId      String?
   seller        User?       @relation("SellerProducts", fields: [sellerId], references: [id])
   createdAt     DateTime    @default(now())
@@ -169,6 +191,121 @@ model Product {
 
   @@index([mode, categoryId])
   @@index([status])
+}
+
+/// The same product sold under another marketplace model, with its own price, limits and approval.
+/// It is only for sale while the product itself is live.
+model ProductOffer {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// c2c | c2b | b2c | b2b | d2c
+  model      String
+  pricePkr   Int
+  minQty     Int?
+  maxQty     Int?
+  /// JSON [{minQty, pricePkr}]
+  priceTiers String?  @db.Text
+  /// pending | active | rejected | paused (model not active)
+  status     String   @default("pending")
+  reviewNote String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([productId, model])
+  @@index([status])
+}
+
+/// One seller business type, with its own business information, documents and approval.
+model SellerType {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// retail | wholesale | individual | service | manufacturer
+  type             String
+  /// draft | pending | under_review | approved | rejected | info_required
+  status           String           @default("draft")
+  /// Switched off by the seller (its approval is kept)
+  active           Boolean          @default(true)
+  /// JSON BusinessProfile
+  profile          String           @db.Text
+  /// JSON {documents, business, address, ownership, brand}: what the admin has verified
+  checks           String?          @db.Text
+  adminNote        String?
+  /// The seller changed the information after it was approved
+  changedSince     Boolean          @default(false)
+  removalRequested Boolean          @default(false)
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  documents        SellerDocument[]
+
+  @@unique([userId, type])
+  @@index([status])
+}
+
+/// CNIC copies, certificates and other proof. Kept in the database, never in a public folder:
+/// only the seller and admins can open them.
+model SellerDocument {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sellerTypeId String
+  sellerType   SellerType @relation(fields: [sellerTypeId], references: [id], onDelete: Cascade)
+  kind         String
+  fileName     String
+  mime         String
+  size         Int
+  data         Bytes      @db.LongBlob
+  createdAt    DateTime   @default(now())
+
+  @@index([sellerTypeId])
+}
+
+/// A marketplace model a seller asked to sell under.
+model SellerModel {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// c2c | c2b | b2c | b2b | d2c
+  model      String
+  /// pending | approved | rejected | suspended (by the admin) | inactive (by the seller)
+  status     String    @default("pending")
+  adminNote  String?
+  createdAt  DateTime  @default(now())
+  reviewedAt DateTime?
+
+  @@unique([userId, model])
+  @@index([status])
+}
+
+/// Every status change of a seller's business types, models and listings.
+model SellerHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// type | model | listing
+  scope     String
+  /// The type or model code, or the product id
+  refKey    String
+  action    String
+  note      String   @default("")
+  /// True when an admin did it
+  byAdmin   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, scope, refKey, createdAt])
+}
+
+/// Commission per marketplace model; categoryId "" = every category.
+model ModelCommission {
+  id            String @id @default(cuid())
+  model         String
+  categoryId    String @default("")
+  commissionPct Int
+
+  @@unique([model, categoryId])
 }
 
 model SellerStore {
@@ -184,6 +321,8 @@ model SellerStore {
   /// pending | approved | rejected | suspended
   status          String    @default("pending")
   cnic            String?
+  /// Business type chosen on the application; approved together with the store
+  primaryType     String    @default("retail")
   /// Overrides SiteSetting.defaultCommissionPct when set
   commissionPct   Int?
   rejectionReason String?
@@ -239,6 +378,8 @@ model OrderItem {
   sellerId       String?
   seller         User?    @relation("SellerSales", fields: [sellerId], references: [id])
   commissionPkr  Int      @default(0)
+  /// Marketplace model this line was sold under (null = Solangi's own product or an older order)
+  model          String?
   /// placed | packed | shipped | delivered | cancelled
   itemStatus     String   @default("placed")
   courier        String?
