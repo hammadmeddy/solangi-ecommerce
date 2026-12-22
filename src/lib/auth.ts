@@ -6,6 +6,8 @@ export type AuthUser = {
   phone: string;
   email?: string;
   city?: string;
+  /** When the profile picture last changed; missing when there is none */
+  avatarAt?: number;
   role: AuthRole;
 };
 

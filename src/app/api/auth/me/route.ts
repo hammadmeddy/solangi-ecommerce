@@ -7,7 +7,7 @@ export async function GET() {
   const session = await getSession();
   if (!session) return jsonOk({ user: null });
 
-  const user = await prisma.user.findUnique({ where: { id: session.sub } });
+  const user = await prisma.user.findUnique({ where: { id: session.sub }, include: { avatar: { select: { updatedAt: true } } } });
   if (!user || user.status !== "active") {
     await clearSessionCookie();
     return jsonOk({ user: null, suspended: user?.status === "suspended" });
@@ -29,6 +29,7 @@ export async function GET() {
       email: user.email ?? undefined,
       city: user.city ?? undefined,
       role: user.role,
+      avatarAt: user.avatar?.updatedAt.getTime(),
       locale: user.locale,
       hasPassword: Boolean(user.passwordHash),
     },

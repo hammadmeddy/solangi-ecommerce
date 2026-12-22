@@ -50,6 +50,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       ["Seller", `${store.name}, ${store.city} · ${store.phone}`],
       ["Customer", o.buyer],
       ["Address", o.address],
+      ["Bill to", row.billingLabel],
       ["Phone", o.phone ?? ""],
       ["Payment", o.payment === "WALLET" ? "Paid from Solangi wallet" : "Cash on delivery"],
       ["Instructions", o.customerNote],

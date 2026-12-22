@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { apiGet, apiSend } from "@/lib/api-client";
+import { NOTE_GROUPS, type NoteGroup } from "@/lib/notification-groups";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
-import { EmptyState, ghostBtn } from "@/components/admin/AdminBits";
+import { EmptyState, FilterTabs, ghostBtn } from "@/components/admin/AdminBits";
 import { CustomerShell } from "./CustomerShell";
 
 const PAGE = 50;
@@ -24,15 +25,17 @@ export function CustomerNotifications() {
   const t = useTranslations("Customer");
   return (
     <CustomerShell title={t("notificationsTitle")} subtitle={t("notificationsSub")}>
-      <NotificationList />
+      <NotificationList groups />
     </CustomerShell>
   );
 }
 
 /** The alerts themselves, for the customer account and the seller panel. */
-export function NotificationList() {
+export function NotificationList({ groups = false }: { groups?: boolean }) {
   const t = useTranslations("Customer");
   const to = useTranslations("Ops");
+  const tn = useTranslations("Member");
+  const [group, setGroup] = useState<NoteGroup | "">("");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [more, setMore] = useState(false);
   const tm = useTranslations("Market");
@@ -40,20 +43,25 @@ export function NotificationList() {
   const [rows, setRows] = useState<Note[] | null>(null);
   const [error, setError] = useState("");
 
+  // Switching tabs quickly: only the newest answer is shown.
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const id = ++request.current;
     try {
-      const d = await apiGet<{ notifications: Note[] }>(`/api/notifications${unreadOnly ? "?unread=1" : ""}`);
+      const d = await apiGet<{ notifications: Note[] }>(`/api/notifications?group=${group}${unreadOnly ? "&unread=1" : ""}`);
+      if (id !== request.current) return;
+      setError("");
       setRows(d.notifications);
       setMore(d.notifications.length === PAGE);
     } catch {
       setError(t("loadFailed"));
     }
-  }, [t, unreadOnly]);
+  }, [t, unreadOnly, group]);
 
   async function loadMore() {
     const last = rows?.at(-1);
     if (!last) return;
-    const d = await apiGet<{ notifications: Note[] }>(`/api/notifications?before=${encodeURIComponent(last.createdAt)}${unreadOnly ? "&unread=1" : ""}`).catch(() => null);
+    const d = await apiGet<{ notifications: Note[] }>(`/api/notifications?group=${group}&before=${encodeURIComponent(last.createdAt)}${unreadOnly ? "&unread=1" : ""}`).catch(() => null);
     if (!d) return setError(t("loadFailed"));
     setRows((cur) => [...(cur ?? []), ...d.notifications]);
     setMore(d.notifications.length === PAGE);
@@ -74,7 +82,9 @@ export function NotificationList() {
   }, [load]);
 
   async function markAll() {
-    await apiSend("PATCH", "/api/notifications", { all: true }).catch(() => undefined);
+    const shown = rows?.filter((n) => !n.read).map((n) => n.id) ?? [];
+    // On one tab, only that tab's alerts (at most 100 at a time).
+    for (let i = 0; i < (group ? shown.length : 1); i += 100) await apiSend("PATCH", "/api/notifications", group ? { ids: shown.slice(i, i + 100) } : { all: true }).catch(() => undefined);
     setRows((cur) => cur?.map((n) => ({ ...n, read: true })) ?? cur);
     window.dispatchEvent(new Event("solangi:notifications-read"));
   }
@@ -138,6 +148,7 @@ export function NotificationList() {
         return tm.has(key) ? tm(key, { name: String(d.name ?? ""), n: Number(d.left ?? 0) }) + (d.note ? ` · ${d.note}` : "") : String(d.name ?? n.type);
       }
       case "announcement":
+      case "promotion":
         return `${d.title}: ${d.body}`;
       case "security":
         return d.event === "phone"
@@ -154,6 +165,13 @@ export function NotificationList() {
 
   return (
     <>
+      {groups ? (
+        <FilterTabs<NoteGroup | "">
+          value={group}
+          onChange={setGroup}
+          options={[{ value: "", label: tn("groupAll") }, ...(Object.keys(NOTE_GROUPS) as NoteGroup[]).map((g) => ({ value: g, label: tn(`group.${g}`) }))]}
+        />
+      ) : null}
       <label className="mb-3 flex w-fit items-center gap-2 text-sm">
         <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
         {to("unreadOnly")}

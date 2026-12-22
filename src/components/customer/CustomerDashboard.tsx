@@ -91,6 +91,7 @@ export function CustomerDashboard() {
               title={t("navAddresses")}
               body={t("quickAddresses", { count: addresses.length })}
             />
+            <QuickLink href="/account/membership" title={t("navMembership")} body={t("quickMembership")} />
             <QuickLink href="/account/wishlist" title={t("navWishlist")} body={t("quickWishlist")} />
             <QuickLink href="/" title={t("continueShop")} body={t("continueShopBody")} />
           </div>
@@ -114,7 +115,7 @@ function QuickLink({
   title,
   body,
 }: {
-  href: "/" | "/account/profile" | "/account/addresses" | "/account/wishlist";
+  href: "/" | "/account/membership" | "/account/profile" | "/account/addresses" | "/account/wishlist";
   title: string;
   body: string;
 }) {

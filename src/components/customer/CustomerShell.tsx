@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  Award,
   Bell,
   ChevronDown,
   Coins,
@@ -22,6 +23,7 @@ import {
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { Avatar } from "@/components/ui/Avatar";
 import { PremiumLoader } from "@/components/ui/PremiumLoader";
 
 type NavItem = { href: `/account${string}`; key: string; icon: LucideIcon };
@@ -50,6 +52,7 @@ const GROUPS: { key: string; items: NavItem[] }[] = [
     items: [
       { href: "/account/wallet", key: "navWallet", icon: Wallet },
       { href: "/account/rewards", key: "navRewards", icon: Coins },
+      { href: "/account/membership", key: "navMembership", icon: Award },
       { href: "/account/coupons", key: "navCoupons", icon: TicketPercent },
     ],
   },
@@ -125,8 +128,9 @@ export function CustomerShell({
             <ChevronDown size={18} aria-hidden className={`transition ${menuOpen ? "rotate-180" : ""}`} />
           </button>
           <div id="account-menu" className={`${menuOpen ? "block" : "hidden"} border-t border-[var(--line)] pt-2 lg:block lg:border-0 lg:pt-0`}>
-            <p className="hidden px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted)] lg:block">
-              {user.name}
+            <p className="hidden items-center gap-2 px-3 pb-2 pt-1 text-sm font-semibold lg:flex">
+              <Avatar name={user.name} at={user.avatarAt} size={32} />
+              <span className="min-w-0 truncate">{user.name}</span>
             </p>
             <nav className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1" aria-label={t("navLabel")}>
               {GROUPS.map((group) => (

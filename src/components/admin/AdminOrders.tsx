@@ -19,6 +19,7 @@ type Filter = "" | "open" | "overdue" | "cancel_requested" | OrderStatusValue;
 export function AdminOrders() {
   const t = useTranslations("Admin");
   const tc = useTranslations("Customer");
+  const tm = useTranslations("Member");
   const to = useTranslations("Ops");
   const { format } = useCurrency();
   const toast = useToast();
@@ -152,6 +153,11 @@ export function AdminOrders() {
                 </p>
                 <p className="mt-2 text-sm">{order.summary}</p>
                 <p className="mt-1 text-xs text-[var(--muted)]">{order.addressLabel}</p>
+                {order.billingLabel ? (
+                  <p className="text-xs text-[var(--muted)]">
+                    {tm("billTo")}: {order.billingLabel}
+                  </p>
+                ) : null}
                 {order.customerNote ? (
                   <p className="mt-1 text-xs">
                     <strong>{to("customerNote")}:</strong> {order.customerNote}

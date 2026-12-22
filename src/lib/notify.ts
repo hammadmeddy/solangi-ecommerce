@@ -31,6 +31,8 @@ export type NotificationData =
   | { type: "seller_update"; what: SellerNews; name: string; status: string; note?: string; left?: number; amountPkr?: number }
   /** A message from Solangi to sellers */
   | { type: "announcement"; title: string; body: string }
+  /** An offer from Solangi to customers; see /api/admin/announcements */
+  | { type: "promotion"; title: string; body: string; link: string }
   | { type: "security"; event: "password" | "phone" | "email"; value?: string };
 
 function linkFor(n: NotificationData) {
@@ -57,6 +59,8 @@ function linkFor(n: NotificationData) {
       return { listing: "/seller/listings", stock: "/seller/listings", order: "/seller/orders", type: "/seller/business", model: "/seller/models", payout: "/seller/earnings", account: "/seller/earnings", return: "/seller/returns", rank: "/seller/rank", campaign: "/seller/marketing", coupon: "/seller/marketing" }[n.what];
     case "announcement":
       return "/seller/notifications";
+    case "promotion":
+      return n.link;
     case "security":
       return "/account/settings";
   }
@@ -175,6 +179,7 @@ function emailFor(n: NotificationData): Message | null {
         cta: { label: "Read the reply", path: `/en/account/support?t=${n.ticket}` },
       };
     case "review_update":
+    case "promotion": // sent in bulk, only to those who asked for offers by email
       return null;
     case "announcement":
       return { subject: n.title, heading: n.title, lines: n.body.split(/\n+/), cta: { label: "Open your seller panel", path: "/en/seller/notifications" } };

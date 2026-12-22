@@ -44,6 +44,7 @@ type CartContextValue = {
   /** Throws with the server's message (e.g. out of stock) if the order fails. */
   placeOrder: (input: {
     addressLabel: string;
+    billingLabel?: string;
     customerName?: string;
     phone?: string;
     couponCode?: string;
@@ -277,6 +278,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const placeOrder = useCallback(
     async (input: {
       addressLabel: string;
+    billingLabel?: string;
       customerName?: string;
       phone?: string;
       couponCode?: string;
@@ -286,6 +288,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }) => {
       const res = await apiPost<{ order: PlacedOrder }>("/api/orders", {
         addressLabel: input.addressLabel,
+        billingLabel: input.billingLabel,
         customerName: input.customerName,
         phone: input.phone,
         payment: "COD",

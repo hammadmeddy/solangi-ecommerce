@@ -11,6 +11,7 @@ import { EmptyState, FilterTabs, ghostBtn, inputClass, primaryBtn, StatCard, Sta
 import type { ClientCoinTxn } from "@/lib/coins";
 import type { ClientCoinWithdrawal } from "@/lib/coin-withdrawals";
 import { CustomerShell } from "./CustomerShell";
+import { RankProgress } from "./RankProgress";
 import { useCustomer } from "@/components/providers/CustomerProvider";
 
 type Rank = {
@@ -49,8 +50,9 @@ type Data = {
   redeemedTotal: number;
   balanceValuePkr: number;
   rankLevel: number;
+  rankCoins: number;
   ranks: Rank[];
-  nextRank: { level: number; coinsRequired: number } | null;
+  nextRank: { level: number; coinsRequired: number; remaining: number } | null;
   settings: {
     coinSharePct: number;
     coinValuePkr: number;
@@ -115,15 +117,10 @@ export function CustomerRewards() {
     void load();
   }, [load]);
 
+  const tm = useTranslations("Member");
   const rankName = (r?: Rank) => (r ? (locale === "ur" && r.nameUr ? r.nameUr : r.name) : t("noRank"));
   const current = data?.ranks.find((r) => r.level === data.rankLevel);
   const nextRankFull = data?.nextRank ? data.ranks.find((r) => r.level === data.nextRank!.level) : undefined;
-  const prevTarget = current?.coinsRequired ?? 0;
-  const remaining = data?.nextRank ? Math.max(0, data.nextRank.coinsRequired - data.coinsEarnedTotal) : 0;
-  const progress =
-    data?.nextRank != null
-      ? Math.min(100, Math.max(0, ((data.coinsEarnedTotal - prevTarget) / (data.nextRank.coinsRequired - prevTarget)) * 100))
-      : 100;
   const openCashOut = data?.withdrawals.some((w) => w.status === "pending" || w.status === "approved") ?? false;
   const coinValue = (coins: number) =>
     data ? Math.floor((Math.max(0, coins) * Math.round(data.settings.coinValuePkr * 100)) / 100) : 0;
@@ -221,26 +218,11 @@ export function CustomerRewards() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">{t("yourRank")}</p>
                 <p className="font-display text-2xl font-semibold">{rankName(current)}</p>
               </div>
-              {data.nextRank ? (
-                <p className="text-right text-sm">
-                  {t("nextTarget", { rank: rankName(nextRankFull), n: data.nextRank.coinsRequired.toLocaleString() })}
-                  <span className="block text-xs text-[var(--muted)]">{t("remaining", { n: remaining.toLocaleString() })}</span>
-                </p>
-              ) : null}
+              <Link href="/account/membership" className="text-sm font-semibold text-[var(--teal)] hover:underline">
+                {tm("openMembership")}
+              </Link>
             </div>
-            {data.nextRank ? (
-              <div
-                className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--mist)]"
-                role="progressbar"
-                aria-valuenow={Math.round(progress)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div className="h-full rounded-full bg-[var(--teal)]" style={{ width: `${progress}%` }} />
-              </div>
-            ) : (
-              <p className="mt-2 text-sm text-[var(--teal)]">{t("topRank")}</p>
-            )}
+            {data.nextRank ? <RankProgress rank={rankName(nextRankFull)} coins={data.rankCoins} next={data.nextRank} /> : <p className="mt-2 text-sm text-[var(--teal)]">{t("topRank")}</p>}
             <ol className="mt-4 grid gap-2 sm:grid-cols-5">
               {data.ranks.map((r) => {
                 const reached = r.level <= data.rankLevel;

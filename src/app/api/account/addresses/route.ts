@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
 import { logActivity } from "@/lib/activity";
+import { ADDRESS_TYPES } from "@/lib/customer";
 
 const bodySchema = z.object({
   id: z.string().optional(),
@@ -12,7 +13,10 @@ const bodySchema = z.object({
   line1: z.string().min(3).max(160),
   line2: z.string().max(160).optional(),
   city: z.string().min(2).max(80),
+  district: z.string().max(80).optional(),
   province: z.string().max(80).optional(),
+  postalCode: z.string().trim().regex(/^(\d{5})?$/, "A postal code has 5 digits").optional(),
+  type: z.enum(ADDRESS_TYPES).optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -24,7 +28,10 @@ function toClient(row: {
   line1: string;
   line2: string;
   city: string;
+  district: string;
   province: string;
+  postalCode: string;
+  type: string;
   isDefault: boolean;
 }) {
   return {
@@ -49,7 +56,7 @@ export async function POST(req: Request) {
   if (auth.error) return auth.error;
 
   const parsed = bodySchema.safeParse(await req.json());
-  if (!parsed.success) return jsonError("Invalid address", 400);
+  if (!parsed.success) return jsonError(parsed.error.issues.find((i) => i.path[0] === "postalCode")?.message ?? "Invalid address", 400);
 
   const userId = auth.session.sub;
   if (parsed.data.isDefault) {
@@ -67,6 +74,9 @@ export async function POST(req: Request) {
     line2: parsed.data.line2?.trim() || "",
     city: parsed.data.city.trim(),
     province: parsed.data.province?.trim() || "",
+    ...(parsed.data.district !== undefined ? { district: parsed.data.district.trim() } : {}),
+    ...(parsed.data.postalCode !== undefined ? { postalCode: parsed.data.postalCode } : {}),
+    ...(parsed.data.type ? { type: parsed.data.type } : {}),
     isDefault: Boolean(parsed.data.isDefault),
   };
 

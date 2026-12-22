@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
-import { coinSettings } from "@/lib/coins";
+import { coinSettings, fixRankStarts } from "@/lib/coins";
 
 async function snapshot() {
   const [settings, ranks, grants, totals, grantTotals, members] = await Promise.all([
@@ -96,11 +96,6 @@ export async function PATCH(req: Request) {
   if (ranks) {
     const sorted = [...ranks].sort((a, b) => a.level - b.level);
     if (new Set(sorted.map((r) => r.level)).size !== sorted.length) return jsonError("Each level can appear once", 400);
-    for (let i = 1; i < sorted.length; i++) {
-      if (sorted[i].coinsRequired <= sorted[i - 1].coinsRequired) {
-        return jsonError("Each level must need more coins than the one before it", 400);
-      }
-    }
   }
 
   await prisma.$transaction(async (tx) => {
@@ -112,6 +107,7 @@ export async function PATCH(req: Request) {
       };
       await tx.siteSetting.upsert({ where: { id: "solo" }, update: data, create: { id: "solo", ...data } });
     }
+    if (ranks) await fixRankStarts(tx);
     for (const r of ranks ?? []) {
       await tx.rankLevel.upsert({ where: { level: r.level }, update: r, create: r });
     }

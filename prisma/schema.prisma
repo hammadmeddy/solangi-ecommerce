@@ -9,42 +9,53 @@ datasource db {
 }
 
 model User {
-  id                String    @id @default(cuid())
-  phone             String    @unique
+  id                String      @id @default(cuid())
+  phone             String      @unique
   name              String
   email             String?
   /// customer | seller | admin
-  role              String    @default("customer")
+  role              String      @default("customer")
   /// active | suspended | deleted
-  status            String    @default("active")
+  status            String      @default("active")
   city              String?
+  occupation        String?
+  /// male | female | other
+  gender            String?
+  /// YYYY-MM-DD
+  birthDate         String?
+  /// Optional, 12345-1234567-1
+  cnic              String?
+  avatar            UserAvatar?
   /// en | ur — language for emails
-  locale            String    @default("en")
-  emailOrderUpdates Boolean   @default(true)
-  emailOffers       Boolean   @default(false)
+  locale            String      @default("en")
+  emailOrderUpdates Boolean     @default(true)
+  emailOffers       Boolean     @default(false)
   /// Bumped by "sign out everywhere"; sessions carrying an older value are refused.
-  sessionVersion    Int       @default(0)
+  sessionVersion    Int         @default(0)
   /// scrypt hash. Everyone signs in with a password; accounts made before passwords
   /// existed have none until they use "Forgot password".
   passwordHash      String?
   /// Ask for an emailed code after the password at sign-in
-  twoFactorEnabled  Boolean   @default(false)
-  failedLogins      Int       @default(0)
+  twoFactorEnabled  Boolean     @default(false)
+  failedLogins      Int         @default(0)
   lockedUntil       DateTime?
   /// Customer wallet balance in PKR; changed only together with a WalletTransaction row.
-  walletBalancePkr  Int       @default(0)
+  walletBalancePkr  Int         @default(0)
   /// SBI Coins the customer can spend now
-  coinBalance       Int       @default(0)
-  /// All coins ever earned (never goes down when coins are spent); decides the rank
-  coinsEarnedTotal  Int       @default(0)
+  coinBalance       Int         @default(0)
+  /// All coins ever earned (never goes down when coins are spent)
+  coinsEarnedTotal  Int         @default(0)
   /// Highest IMDAD FIVE level reached (0 = none yet)
-  rankLevel         Int       @default(0)
-  referralCode      String?   @unique
+  rankLevel         Int         @default(0)
+  /// coinsEarnedTotal when counting for the next rank began. Each rank starts again from
+  /// zero: progress = coinsEarnedTotal - this. Null = not set yet (see rankStart in coins.ts).
+  rankStartCoins    Int?
+  referralCode      String?     @unique
   referredById      String?
   /// Referral coins already paid for this customer's first delivered order
-  referralRewarded  Boolean   @default(false)
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  referralRewarded  Boolean     @default(false)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
   otps              OtpChallenge[]
   orders            Order[]
@@ -80,6 +91,15 @@ model User {
 }
 
 /// One signed-in browser or device ("Active devices"). Revoking it signs that device out.
+/// Profile picture. Kept here, not in public uploads, so only its owner and admins can open it.
+model UserAvatar {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mime      String
+  data      Bytes    @db.LongBlob
+  updatedAt DateTime @updatedAt
+}
+
 model UserSession {
   id         String    @id @default(cuid())
   userId     String
@@ -365,6 +385,8 @@ model Order {
   summary         String
   payment         String          @default("COD")
   addressLabel    String
+  /// Set when the bill goes to a different address
+  billingLabel    String          @default("")
   customerName    String?
   phone           String?
   /// Coupon applied at checkout; totalPkr is already after the discount.
@@ -495,17 +517,21 @@ model SiteSetting {
 }
 
 model Address {
-  id        String  @id @default(cuid())
-  userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  label     String
-  fullName  String
-  phone     String
-  line1     String
-  line2     String  @default("")
-  city      String
-  province  String  @default("")
-  isDefault Boolean @default(false)
+  id         String  @id @default(cuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String
+  fullName   String
+  phone      String
+  line1      String
+  line2      String  @default("")
+  city       String
+  district   String  @default("")
+  province   String  @default("")
+  postalCode String  @default("")
+  /// home | office | shipping | billing | other
+  type       String  @default("shipping")
+  isDefault  Boolean @default(false)
 
   @@index([userId])
 }
@@ -749,7 +775,7 @@ model RankLevel {
   level         Int     @id
   name          String
   nameUr        String  @default("")
-  /// Lifetime coins needed to reach this level
+  /// Coins to earn after the previous level (the count starts again from zero at each level)
   coinsRequired Int
   /// Cash reward, paid into the wallet once the admin approves it
   rewardPkr     Int     @default(0)
@@ -974,11 +1000,15 @@ model SellerCampaign {
   @@index([status, endsAt])
 }
 
-/// Messages from Solangi to all sellers or one of them (each seller gets a notification).
+/// Messages from Solangi to sellers (all or one), or offers to every customer.
 model Announcement {
   id         String   @id @default(cuid())
   title      String
   body       String   @db.Text
+  /// sellers | customers
+  audience   String   @default("sellers")
+  /// Page an offer opens
+  link       String   @default("")
   /// null = every seller
   sellerId   String?
   recipients Int      @default(0)
