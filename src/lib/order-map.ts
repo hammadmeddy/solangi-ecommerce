@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { releaseCoupon } from "@/lib/coupons";
 import { postWallet } from "@/lib/wallet";
 import { postCoins, reverseOrderCoins } from "@/lib/coins";
+import { logOrder } from "@/lib/order-events";
 
 type OrderWithItems = Order & { items: OrderItem[]; returns?: ReturnRequest[] };
 
@@ -31,6 +32,9 @@ export function toClientOrder(
     : null;
   const deadline =
     opts.returnWindowDays != null ? returnDeadline(o, opts.returnWindowDays) : null;
+  const live = o.items.filter((i) => i.itemStatus !== "cancelled");
+  const early = o.status === "placed" || o.status === "packed";
+  const accepted = live.some((i) => i.sellerId && i.acceptedAt) || o.status !== "placed";
   return {
     id: o.publicId,
     placedAt: o.createdAt.toISOString().slice(0, 10),
@@ -58,8 +62,16 @@ export function toClientOrder(
     // A rejected return can't be requested again; anything else blocks a second one.
     canReturn: Boolean(deadline && deadline > new Date() && !latestReturn),
     returnUntil: deadline ? deadline.toISOString().slice(0, 10) : null,
+    customerNote: o.customerNote,
+    /** "" | requested | declined */
+    cancelRequest: o.cancelRequest,
+    cancelNote: o.cancelNote,
+    canCancel: o.status === "placed" && !accepted,
+    canAskCancel: early && accepted && !o.cancelRequest && live.every((i) => i.itemStatus !== "shipped"),
     lines: o.items.map((i) => ({
       id: i.id,
+      stage: i.stage,
+      accepted: Boolean(i.acceptedAt),
       productId: i.productId,
       name: i.name,
       qty: i.qty,
@@ -113,81 +125,150 @@ export async function commissionPctFor(
   return site?.defaultCommissionPct ?? 10;
 }
 
-/** Puts stock back for every line of an order (used on cancel). */
-export async function restockOrder(orderId: string, tx: Prisma.TransactionClient) {
-  const items = await tx.orderItem.findMany({ where: { orderId } });
+/**
+ * Holds other changes to this order until the transaction ends. A plain UPDATE, so on MySQL
+ * the reads after it see everything committed before the lock was taken.
+ */
+export async function lockOrder(orderId: string, tx: Prisma.TransactionClient) {
+  await tx.$executeRaw`UPDATE \`Order\` SET itemCount = itemCount WHERE id = ${orderId}`;
+}
+
+/** Puts stock back for the given order lines (lines already cancelled were restocked then). */
+export async function restockLines(items: Pick<OrderItem, "productId" | "qty" | "itemStatus">[], tx: Prisma.TransactionClient) {
   for (const item of items) {
-    if (!item.productId) continue;
-    const product = await tx.product.findUnique({ where: { id: item.productId } });
-    if (!product) continue;
-    const stock = product.stock + item.qty;
+    if (!item.productId || item.itemStatus === "cancelled") continue;
+    const updated = await tx.product.updateMany({
+      where: { id: item.productId },
+      data: { stock: { increment: item.qty } },
+    });
+    if (!updated.count) continue;
+    const product = await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
     await tx.product.update({
       where: { id: product.id },
       data: {
-        stock,
-        stockLabel: stock > 0 ? "In stock" : "Out of stock",
-        ...(product.status === "out" && stock > 0 ? { status: "active" } : {}),
+        stockLabel: product.stock > 0 ? "In stock" : "Out of stock",
+        ...(product.status === "out" && product.stock > 0 ? { status: "active" } : {}),
       },
     });
   }
+}
+
+/** Money back for the part of an order that is no longer being bought. */
+async function giveBack(tx: Prisma.TransactionClient, order: Order, coins: number, walletPkr: number) {
+  if (!order.userId) return;
+  if (coins > 0) {
+    await postCoins(tx, { userId: order.userId, amount: coins, kind: "redeem_refund", refType: "order", refId: order.publicId });
+  }
+  if (walletPkr > 0) {
+    await postWallet(tx, { userId: order.userId, amountPkr: walletPkr, kind: "order_refund", refType: "order", refId: order.publicId });
+  }
+}
+
+/**
+ * Cancels some lines of an order. When nothing is left the whole order is cancelled;
+ * otherwise the total shrinks, discounts are worked out again for what is left, and
+ * coins and wallet money that are no longer needed go back to the customer.
+ * Call lockOrder first. Returns true when the whole order was cancelled.
+ */
+export async function cancelLines(orderId: string, lineIds: string[], tx: Prisma.TransactionClient) {
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
+  if (order.status === "cancelled" || order.status === "delivered") {
+    throw new OrderError(`This order is already ${order.status}`);
+  }
+  const live = order.items.filter((i) => i.itemStatus !== "cancelled");
+  const gone = live.filter((i) => lineIds.includes(i.id));
+  const left = live.filter((i) => !lineIds.includes(i.id));
+  if (gone.length === 0) throw new OrderError("These items are already cancelled");
+
+  await restockLines(gone, tx);
+  await tx.orderItem.updateMany({
+    where: { id: { in: gone.map((i) => i.id) } },
+    data: { itemStatus: "cancelled", stage: "" },
+  });
+  for (const i of gone) {
+    if (i.campaignId) {
+      await tx.sellerCampaign.updateMany({ where: { id: i.campaignId, unitsSold: { gte: i.qty } }, data: { unitsSold: { decrement: i.qty } } });
+    }
+  }
+
+  if (left.length === 0) {
+    await releaseCoupon(order.couponCode, tx);
+    await reverseOrderCoins(tx, orderId);
+    await giveBack(tx, order, order.coinsRedeemed, order.walletPaidPkr);
+    await tx.order.update({ where: { id: orderId }, data: { status: "cancelled", cancelRequest: "" } });
+    return true;
+  }
+
+  const sum = (rows: OrderItem[]) => rows.reduce((n, i) => n + i.qty * i.pricePkr, 0);
+  const before = sum(live);
+  const after = sum(left);
+  // A seller's coupon belongs to that seller's lines; Solangi's is shared across all of them.
+  const sellerCoupon = live.some((i) => i.sellerOffPkr > 0);
+  const discountPkr = sellerCoupon
+    ? left.reduce((n, i) => n + i.sellerOffPkr, 0)
+    : Math.floor((order.discountPkr * after) / Math.max(1, before));
+  const coinDiscountPkr = Math.floor((order.coinDiscountPkr * after) / Math.max(1, before));
+  const coinsRedeemed = order.coinDiscountPkr
+    ? Math.ceil((order.coinsRedeemed * coinDiscountPkr) / order.coinDiscountPkr)
+    : 0;
+  const totalPkr = after - discountPkr - coinDiscountPkr;
+  const walletPaidPkr = Math.min(order.walletPaidPkr, totalPkr);
+  await giveBack(tx, order, order.coinsRedeemed - coinsRedeemed, order.walletPaidPkr - walletPaidPkr);
+  await tx.order.update({
+    where: { id: orderId },
+    data: {
+      totalPkr,
+      discountPkr,
+      coinDiscountPkr,
+      coinsRedeemed,
+      walletPaidPkr,
+      payment: walletPaidPkr > 0 && walletPaidPkr === totalPkr ? "WALLET" : "COD",
+      itemCount: left.reduce((n, i) => n + i.qty, 0),
+      summary: left.map((i) => `${i.name} × ${i.qty}`).join(" · ").slice(0, 180),
+    },
+  });
+  return false;
 }
 
 /**
  * Changes an order's status, keeping line statuses and stock in step.
  * Cancelling restocks; un-cancelling is not allowed (stock may be gone).
  */
-export async function setOrderStatus(orderId: string, status: string) {
+export async function setOrderStatus(
+  orderId: string,
+  status: string,
+  by: { role: "admin" | "customer" | "seller"; id: string; note?: string },
+) {
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
-    if (existing.status === "cancelled" && status !== "cancelled") {
-      throw new OrderError("A cancelled order cannot be reopened");
-    }
-    if (status === "cancelled" && existing.status !== "cancelled") {
-      await restockOrder(orderId, tx);
-      await releaseCoupon(existing.couponCode, tx);
-      // Coins spent on the order come back; coins it earned (late cancel) are taken back.
-      if (existing.coinsRedeemed > 0 && existing.userId) {
-        await postCoins(tx, {
-          userId: existing.userId,
-          amount: existing.coinsRedeemed,
-          kind: "redeem_refund",
-          refType: "order",
-          refId: existing.publicId,
-        });
+    await lockOrder(orderId, tx);
+    const existing = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
+    if (existing.status === status) throw new OrderError(`This order is already ${status}`);
+    if (existing.status === "cancelled") throw new OrderError("A cancelled order cannot be reopened");
+    if (status === "cancelled") {
+      if (existing.status === "delivered") {
+        // A late cancel by the admin: treated as open again so the money goes back.
+        await tx.order.update({ where: { id: orderId }, data: { status: "shipped" } });
       }
-      await reverseOrderCoins(tx, orderId);
-      // Money paid from the wallet goes straight back to it.
-      if (existing.walletPaidPkr > 0 && existing.userId) {
-        await postWallet(tx, {
-          userId: existing.userId,
-          amountPkr: existing.walletPaidPkr,
-          kind: "order_refund",
-          refType: "order",
-          refId: existing.publicId,
-        });
-      }
+      await cancelLines(orderId, existing.items.map((i) => i.id), tx);
+    } else {
+      // Delivered applies to every line still being bought. Earlier steps only pull lines
+      // forward, so a seller who already shipped is not moved back.
+      const steps = ["placed", "packed", "shipped", "delivered"];
+      const now = new Date();
+      await tx.orderItem.updateMany({ where: { orderId, acceptedAt: null }, data: { acceptedAt: now } });
+      await tx.orderItem.updateMany({
+        where: { orderId, itemStatus: { in: steps.slice(0, Math.max(0, steps.indexOf(status))) } },
+        data: { itemStatus: status, stage: "" },
+      });
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status, ...(status === "delivered" ? { deliveredAt: now, cancelRequest: "" } : {}) },
+      });
     }
-    // Delivered/cancelled apply to every line. Earlier steps only pull lines
-    // forward, so a seller who already shipped is not moved back.
-    const steps = ["placed", "packed", "shipped"];
-    const lower =
-      status === "cancelled" || status === "delivered"
-        ? undefined
-        : steps.slice(0, Math.max(0, steps.indexOf(status)));
-    await tx.orderItem.updateMany({
-      where: { orderId, ...(lower ? { itemStatus: { in: lower } } : {}) },
-      data: { itemStatus: status },
-    });
-    return tx.order.update({
-      where: { id: orderId },
-      data: {
-        status,
-        ...(status === "delivered" && existing.status !== "delivered"
-          ? { deliveredAt: new Date() }
-          : {}),
-      },
-      include: { items: true },
-    });
+    if (status !== "placed") {
+      await logOrder({ orderId, action: status as "packed", actorRole: by.role, actorId: by.id, note: by.note }, tx);
+    }
+    return tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
   });
 }
 

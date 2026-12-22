@@ -3,12 +3,18 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { getActiveSession } from "@/lib/api-auth";
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getActiveSession();
   if (!session) return jsonError("Sign in required", 401);
+  const url = new URL(req.url);
+  const before = new Date(url.searchParams.get("before") ?? "");
   const [rows, unread] = await Promise.all([
     prisma.notification.findMany({
-      where: { userId: session.sub },
+      where: {
+        userId: session.sub,
+        ...(url.searchParams.get("unread") === "1" ? { readAt: null } : {}),
+        ...(Number.isNaN(before.getTime()) ? {} : { createdAt: { lt: before } }),
+      },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
@@ -54,5 +60,15 @@ export async function PATCH(req: Request) {
     },
     data: { readAt: new Date() },
   });
+  return jsonOk({ ok: true });
+}
+
+/** Removes the user's own notifications. */
+export async function DELETE(req: Request) {
+  const session = await getActiveSession();
+  if (!session) return jsonError("Sign in required", 401);
+  const parsed = z.object({ ids: z.array(z.string()).min(1).max(100) }).safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return jsonError("Nothing to delete", 400);
+  await prisma.notification.deleteMany({ where: { userId: session.sub, id: { in: parsed.data.ids } } });
   return jsonOk({ ok: true });
 }

@@ -1,79 +1,40 @@
-import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-map";
 import { requireApprovedSeller } from "@/lib/api-auth";
-import { SELLER_STEPS, rankOf, rollUpStatus, toSellerOrder } from "@/lib/seller-orders";
-import { notify } from "@/lib/notify";
-import { trackingText } from "@/lib/order-map";
+import { acceptHours, SELLER_ORDER_INCLUDE, toSellerOrder } from "@/lib/seller-orders";
+import { orderActionSchema, sellerOrderAction } from "@/lib/seller-order-actions";
+import { OrderError } from "@/lib/order-map";
+import { toClientEvent } from "@/lib/order-events";
 
-const bodySchema = z.object({
-  status: z.enum(SELLER_STEPS),
-  // Optional when shipping, so the buyer can track the parcel.
-  courier: z.string().trim().max(60).optional(),
-  trackingNumber: z.string().trim().max(80).optional(),
-});
+type Ctx = { params: Promise<{ id: string }> };
 
-/**
- * Seller moves their lines of an order forward: placed → packed → shipped.
- * The order's own status follows once every seller has reached that step.
- */
-export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+/** One order with its history. Other sellers' steps are left out. */
+export async function GET(_req: Request, ctx: Ctx) {
   const gate = await requireApprovedSeller();
   if (gate.error) return gate.error;
   const sellerId = gate.session.sub;
-
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return jsonError("Status must be packed or shipped", 400);
-  const next = parsed.data.status;
-
-  const { id } = await ctx.params;
   const order = await prisma.order.findFirst({
-    where: { publicId: id, items: { some: { sellerId } } },
-    include: { items: true },
+    where: { publicId: (await ctx.params).id, items: { some: { sellerId } } },
+    include: {
+      ...SELLER_ORDER_INCLUDE,
+      events: { where: { OR: [{ sellerId: null, internal: false }, { sellerId }] }, orderBy: { createdAt: "asc" } },
+    },
   });
   if (!order) return jsonError("Order not found", 404);
-  if (order.status === "cancelled" || order.status === "delivered") {
-    return jsonError(`This order is already ${order.status}`, 409);
+  return jsonOk({ order: toSellerOrder(order, sellerId, await acceptHours()), events: order.events.map(toClientEvent) });
+}
+
+/** A seller accepts, rejects, packs, ships… their own lines of an order. */
+export async function PATCH(req: Request, ctx: Ctx) {
+  const gate = await requireApprovedSeller();
+  if (gate.error) return gate.error;
+  const parsed = orderActionSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return jsonError("Unknown step for this order", 400);
+  try {
+    return jsonOk({ order: await sellerOrderAction(gate.session.sub, (await ctx.params).id, parsed.data) });
+  } catch (err) {
+    if (err instanceof OrderError) return jsonError(err.message, err.message === "Order not found" ? 404 : 409);
+    console.error(err);
+    return jsonError("Could not update the order", 500);
   }
-
-  const mine = order.items.filter((i) => i.sellerId === sellerId);
-  if (mine.every((i) => rankOf(i.itemStatus) >= rankOf(next))) {
-    return jsonError(`Already ${next}`, 409);
-  }
-
-  const updated = await prisma.$transaction(async (tx) => {
-    await tx.orderItem.updateMany({
-      where: { orderId: order.id, sellerId, itemStatus: { in: ["placed", "packed"] } },
-      data: { itemStatus: next },
-    });
-    if (next === "shipped" && (parsed.data.courier || parsed.data.trackingNumber)) {
-      await tx.orderItem.updateMany({
-        where: { orderId: order.id, sellerId },
-        data: {
-          courier: parsed.data.courier || null,
-          trackingNumber: parsed.data.trackingNumber || null,
-        },
-      });
-    }
-    const items = await tx.orderItem.findMany({ where: { orderId: order.id } });
-    const rolled = rollUpStatus(items.map((i) => i.itemStatus));
-    // Only move the order forward, never back.
-    const status = rankOf(rolled) > rankOf(order.status) ? rolled : order.status;
-    return tx.order.update({
-      where: { id: order.id },
-      data: { status },
-      include: { items: true },
-    });
-  });
-
-  if (updated.status !== order.status) {
-    await notify(updated.userId, {
-      type: "order_status",
-      order: updated.publicId,
-      status: updated.status,
-      tracking: trackingText(updated.items),
-    });
-  }
-
-  return jsonOk({ order: toSellerOrder(updated, sellerId) });
 }

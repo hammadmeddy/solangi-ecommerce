@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { sellerPrefs } from "@/lib/seller-prefs";
 import { deliver, type Message } from "@/lib/decision-mail";
 
 /**
@@ -9,9 +10,13 @@ import { deliver, type Message } from "@/lib/decision-mail";
  * so it follows the language the customer is viewing in. Emails are English.
  */
 
+/** What a seller's notification is about; decides the page it opens. */
+export type SellerNews =
+  | "listing" | "type" | "model" | "order" | "stock" | "payout" | "account" | "return" | "rank" | "campaign" | "coupon";
+
 export type NotificationData =
   | { type: "order_placed"; order: string; totalPkr: number; walletPaidPkr?: number }
-  | { type: "order_status"; order: string; status: string; tracking?: string }
+  | { type: "order_status"; order: string; status: string; tracking?: string; note?: string }
   | { type: "return_update"; order: string; status: string; refundPkr?: number; note?: string; method?: string }
   | { type: "wallet_credit"; amountPkr: number; kind: string; note?: string }
   | { type: "coins_earned"; order: string; coins: number }
@@ -23,7 +28,9 @@ export type NotificationData =
   | { type: "ticket_reply"; ticket: string; subject: string }
   | { type: "review_update"; product: string; productId: string; status: string }
   /** For sellers: a decision on a listing, business type or model, a new order, or low stock */
-  | { type: "seller_update"; what: "listing" | "type" | "model" | "order" | "stock"; name: string; status: string; note?: string; left?: number }
+  | { type: "seller_update"; what: SellerNews; name: string; status: string; note?: string; left?: number; amountPkr?: number }
+  /** A message from Solangi to sellers */
+  | { type: "announcement"; title: string; body: string }
   | { type: "security"; event: "password" | "phone" | "email"; value?: string };
 
 function linkFor(n: NotificationData) {
@@ -47,7 +54,9 @@ function linkFor(n: NotificationData) {
     case "review_update":
       return `/product/${n.productId}`;
     case "seller_update":
-      return { listing: "/seller/listings", stock: "/seller/listings", order: "/seller/orders", type: "/seller/business", model: "/seller/models" }[n.what];
+      return { listing: "/seller/listings", stock: "/seller/listings", order: "/seller/orders", type: "/seller/business", model: "/seller/models", payout: "/seller/earnings", account: "/seller/earnings", return: "/seller/returns", rank: "/seller/rank", campaign: "/seller/marketing", coupon: "/seller/marketing" }[n.what];
+    case "announcement":
+      return "/seller/notifications";
     case "security":
       return "/account/settings";
   }
@@ -64,11 +73,43 @@ function money(pkr: number) {
 }
 
 const STATUS_WORDS: Record<string, string> = {
+  accepted: "is confirmed by the seller",
+  part_cancelled: "was changed: some items are cancelled",
+  out_for_delivery: "is out for delivery",
+  failed: "could not be delivered this time",
+  cancel_declined: "can't be cancelled any more",
   packed: "is packed and will ship soon",
   shipped: "has shipped",
   delivered: "was delivered",
   cancelled: "was cancelled",
 };
+
+/** Emails for money, orders and rank news. Stock and listing news stay in the panel. */
+function sellerMail(n: Extract<NotificationData, { type: "seller_update" }>): Message | null {
+  const amount = n.amountPkr ? ` (${money(n.amountPkr)})` : "";
+  const heads: Record<string, string> = {
+    order_new: `New order ${n.name}: accept it in your seller panel`,
+    order_cancel_requested: `The customer asked to cancel order ${n.name}`,
+    order_cancelled: `Order ${n.name} was cancelled`,
+    return_requested: `A customer asked to return order ${n.name}`,
+    return_approved: `The return for order ${n.name} is approved`,
+    return_rejected: `The return for order ${n.name} was not accepted`,
+    return_refunded: `Order ${n.name} was refunded`,
+    payout_approved: `Your withdrawal ${n.name}${amount} is approved`,
+    payout_paid: `Your withdrawal ${n.name}${amount} is paid`,
+    payout_rejected: `Your withdrawal ${n.name}${amount} was not approved`,
+    payout_failed: `Your withdrawal ${n.name}${amount} could not be sent`,
+    payout_reversed: `Your withdrawal ${n.name}${amount} was reversed`,
+    account_verified: `Your payout account ending ${n.name} is verified`,
+    account_rejected: `Your payout account ending ${n.name} was not accepted`,
+    rank_reached: `You reached ${n.name}`,
+    rank_approved: `Your ${n.name} reward is approved${amount}`,
+    rank_rejected: `Your ${n.name} reward was not approved`,
+  };
+  const heading = heads[`${n.what}_${n.status}`];
+  if (!heading) return null;
+  return { subject: heading, heading, lines: [], note: n.note || null, cta: { label: "Open your seller panel", path: `/en${linkFor(n)}` } };
+}
 
 function emailFor(n: NotificationData): Message | null {
   switch (n.type) {
@@ -102,6 +143,7 @@ function emailFor(n: NotificationData): Message | null {
         subject: `Order ${n.order} ${words}`,
         heading: `Your order ${n.order} ${words}`,
         lines: n.tracking ? [`Tracking: ${n.tracking}`] : [],
+        note: n.note || null,
         cta: { label: "Track your order", path: "/en/account/orders" },
       };
     }
@@ -134,7 +176,11 @@ function emailFor(n: NotificationData): Message | null {
       };
     case "review_update":
       return null;
+    case "announcement":
+      return { subject: n.title, heading: n.title, lines: n.body.split(/\n+/), cta: { label: "Open your seller panel", path: "/en/seller/notifications" } };
     case "seller_update": {
+      const news = sellerMail(n);
+      if (news) return news;
       if (n.what !== "type" && n.what !== "model") return null; // listings have their own email
       const what = n.what === "type" ? `${n.name} seller type` : `${n.name} marketplace model`;
       const words: Record<string, string> = {
@@ -248,6 +294,15 @@ export async function notify(userId: string | null | undefined, n: NotificationD
     const mail = emailFor(n);
     const always = n.type === "security";
     if (!mail || !user || user.status !== "active" || (!user.emailOrderUpdates && !always)) return;
+    if (n.type === "seller_update") {
+      const store = await prisma.sellerStore.findUnique({ where: { userId }, select: { prefs: true } });
+      const prefs = sellerPrefs(store?.prefs);
+      if (n.what === "order" || n.what === "return" ? !prefs.emailOrders : n.what === "payout" || n.what === "account" ? !prefs.emailMoney : !prefs.emailOther) return;
+    }
+    if (!always) {
+      const site = await prisma.siteSetting.findUnique({ where: { id: "solo" }, select: { notifyByEmail: true } });
+      if (site && !site.notifyByEmail) return;
+    }
     // Don't make the person who triggered this wait on the mail server.
     void deliver({ name: user.name, email: opts.emailTo ?? user.email }, mail);
   } catch (err) {

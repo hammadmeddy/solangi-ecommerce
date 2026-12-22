@@ -9,7 +9,7 @@ type Ctx = { params: Promise<{ id: string }> };
 /** Has this user had this product delivered? Only they may review it. */
 async function boughtIt(userId: string, productId: string) {
   const hit = await prisma.orderItem.findFirst({
-    where: { productId, order: { userId, status: "delivered" } },
+    where: { productId, itemStatus: { not: "cancelled" }, order: { userId, status: "delivered" } },
     select: { id: true },
   });
   return Boolean(hit);

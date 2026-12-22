@@ -20,7 +20,7 @@ type Tx = Prisma.TransactionClient;
 
 export async function logSeller(
   tx: Tx,
-  row: { userId: string; scope: "type" | "model" | "listing"; refKey: string; action: string; note?: string | null; byAdmin?: boolean },
+  row: { userId: string; scope: "type" | "model" | "listing" | "payout" | "account" | "rank" | "campaign" | "settings"; refKey: string; action: string; note?: string | null; byAdmin?: boolean },
 ) {
   await tx.sellerHistory.create({
     data: { ...row, note: (row.note ?? "").slice(0, 180), byAdmin: row.byAdmin ?? false },

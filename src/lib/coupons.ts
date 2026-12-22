@@ -21,19 +21,22 @@ export function discountFor(coupon: Pick<Coupon, "kind" | "value" | "maxDiscount
 export async function checkCoupon(
   rawCode: string,
   userId: string | null | undefined,
-  subtotalPkr: number,
+  lines: { sellerId: string | null; amountPkr: number }[],
   tx: Prisma.TransactionClient = prisma,
 ) {
   const code = normalizeCode(rawCode);
   if (!userId) throw new CouponError("Sign in to use a coupon");
   const coupon = await tx.coupon.findUnique({ where: { code } });
   const now = new Date();
-  if (!coupon || !coupon.active) throw new CouponError("This coupon code isn't valid");
+  if (!coupon || !coupon.active || coupon.suspended) throw new CouponError("This coupon code isn't valid");
   if (coupon.startsAt && coupon.startsAt > now) throw new CouponError("This coupon isn't active yet");
   if (coupon.expiresAt && coupon.expiresAt <= now) throw new CouponError("This coupon has expired");
   if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) {
     throw new CouponError("This coupon has been fully used");
   }
+  // A seller's coupon only counts, and only takes money off, their own products.
+  const subtotalPkr = lines.reduce((n, l) => n + (!coupon.sellerId || l.sellerId === coupon.sellerId ? l.amountPkr : 0), 0);
+  if (coupon.sellerId && subtotalPkr === 0) throw new CouponError("This coupon is for another seller's products");
   if (subtotalPkr < coupon.minOrderPkr) {
     throw new CouponError(`Spend at least Rs ${coupon.minOrderPkr.toLocaleString("en-PK")} to use this coupon`);
   }

@@ -5,6 +5,8 @@ import { getActiveSession } from "@/lib/api-auth";
 import { returnDeadline, returnWindowDays } from "@/lib/order-map";
 import { RETURN_REASONS, toClientReturn } from "@/lib/returns";
 import { saveImageUpload } from "@/lib/uploads";
+import { logOrder } from "@/lib/order-events";
+import { notify } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
 
 const ORDER_FIELDS = { select: { publicId: true, totalPkr: true, summary: true } } as const;
@@ -24,6 +26,8 @@ const createSchema = z.object({
   order: z.string().min(1).max(40),
   reason: z.enum(RETURN_REASONS),
   details: z.string().trim().min(10).max(1000),
+  /** What the customer would like: money back or the same item again */
+  wants: z.enum(["refund", "replacement"]).optional(),
   imageDataUrl: z.string().max(2_200_000).optional(),
 });
 
@@ -38,7 +42,7 @@ export async function POST(req: Request) {
 
   const order = await prisma.order.findFirst({
     where: { publicId: parsed.data.order, userId: session.sub },
-    include: { returns: true },
+    include: { returns: true, items: { select: { sellerId: true, itemStatus: true } } },
   });
   if (!order) return jsonError("Order not found", 404);
   const deadline = returnDeadline(order, await returnWindowDays());
@@ -63,9 +67,14 @@ export async function POST(req: Request) {
       details: parsed.data.details,
       imageUrl,
       refundPkr: order.totalPkr,
+      wants: parsed.data.wants ?? "refund",
     },
     include: { order: ORDER_FIELDS },
   });
+  await logOrder({ orderId: order.id, action: "return_requested", actorRole: "customer", actorId: session.sub, note: parsed.data.reason });
+  for (const sellerId of new Set(order.items.filter((i) => i.itemStatus !== "cancelled").map((i) => i.sellerId))) {
+    await notify(sellerId, { type: "seller_update", what: "return", name: order.publicId, status: "requested" });
+  }
   await logActivity(session.sub, "return_requested", order.publicId, req);
   return jsonOk({ return: toClientReturn(created) });
 }

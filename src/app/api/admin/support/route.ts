@@ -11,11 +11,12 @@ export async function GET(req: Request) {
     where: (TICKET_STATUSES as readonly string[]).includes(status) ? { status } : {},
     include: {
       order: { select: { publicId: true } },
-      user: { select: { name: true, phone: true, email: true } },
+      user: { select: { name: true, phone: true, email: true, role: true } },
       _count: { select: { messages: true } },
     },
     orderBy: { updatedAt: "desc" },
     take: 200,
   });
-  return jsonOk({ tickets: rows.map(toClientTicket) });
+  const admins = await prisma.user.findMany({ where: { role: "admin", status: "active" }, select: { id: true, name: true } });
+  return jsonOk({ tickets: rows.map(toClientTicket), admins });
 }

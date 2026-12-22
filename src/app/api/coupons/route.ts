@@ -10,6 +10,7 @@ export async function GET() {
   const rows = await prisma.coupon.findMany({
     where: {
       active: true,
+      suspended: false,
       showToCustomers: true,
       OR: [{ startsAt: null }, { startsAt: { lte: now } }],
       AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
@@ -25,6 +26,11 @@ export async function GET() {
         _count: { _all: true },
       })
     : [];
+  const stores = await prisma.sellerStore.findMany({
+    where: { userId: { in: open.map((c) => c.sellerId).filter((x): x is string => Boolean(x)) } },
+    select: { userId: true, name: true },
+  });
+  const storeOf = new Map(stores.map((x) => [x.userId, x.name]));
   const usedBy = new Map(used.map((u) => [u.couponCode, u._count._all]));
   return jsonOk({
     coupons: open.map((c) => {
@@ -38,6 +44,8 @@ export async function GET() {
         expiresAt: c.expiresAt?.toISOString() ?? null,
         description: c.description,
         usesLeft: left,
+        /** Only for this seller's products (null = whole shop) */
+        store: c.sellerId ? (storeOf.get(c.sellerId) ?? null) : null,
       };
     }),
   });
