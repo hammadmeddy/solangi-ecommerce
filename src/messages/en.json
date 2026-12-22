@@ -203,7 +203,13 @@
     "bookNow": "Book now",
     "addMoq": "Add MOQ to cart",
     "moreInMode": "More in this mode",
-    "serviceNote": "Service bookings use the same COD checkout for now — confirm details with the provider after order."
+    "serviceNote": "Service bookings use the same COD checkout for now — confirm details with the provider after order.",
+    "qtyLess": "One less",
+    "qtyMore": "One more",
+    "qtyLabel": "Quantity",
+    "qtyMinNote": "Minimum {n}",
+    "qtyMaxNote": "Maximum {n} per order",
+    "qtyLeft": "Only {n} left"
   },
   "Auth": {
     "loginTitle": "Sign in",
@@ -653,7 +659,11 @@
     "ratesBody": "Solangi keeps this share of each sale in the category; you receive the rest after delivery.",
     "ratesOwn": "Solangi has set a special rate of {pct}% for your store, so it applies in every category.",
     "removeYes": "Remove",
-    "removeBody": "It will no longer show in the shop."
+    "removeBody": "It will no longer show in the shop.",
+    "minQty": "Minimum per order",
+    "maxQty": "Maximum per order",
+    "maxQtyNone": "No limit",
+    "qtyRulesHint": "Leave empty for no limit. Customers pick a quantity between these, never more than your stock."
   },
   "Cart": {
     "loading": "Loading cart…",
@@ -1215,7 +1225,10 @@
     "newsletterLoadFailed": "Couldn't load subscribers",
     "couponShow": "Show to customers",
     "couponShowHint": "Listed under My coupons and offered at checkout. Leave off for private codes you hand out yourself.",
-    "couponShown": "Shown to customers"
+    "couponShown": "Shown to customers",
+    "minQty": "Minimum per order",
+    "maxQty": "Maximum per order",
+    "maxQtyNone": "No limit"
   },
   "ModeShop": {
     "home": "Home",
@@ -1324,8 +1337,8 @@
       "review": "Wrote a review",
       "withdrawal_requested": "Requested a withdrawal"
     },
-    "deleteTitle": "Delete account",
-    "deleteBody": "This removes your name, contact details, addresses and wishlist. Past orders stay in our records without your details. It can't be undone.",
+    "deleteTitle": "Close your account (permanent)",
+    "deleteBody": "Only use this if you want to stop using Solangi for good. It permanently removes your name, phone, email, addresses, wishlist and any SBI Coins and wallet balance. Your past orders stay in our records without your name, for accounts and tax. This can't be undone. Just want fewer messages? Turn off emails above instead. Have wallet money? Withdraw it first.",
     "deletePlaceholder": "Type DELETE",
     "deleteButton": "Delete my account",
     "deleted": "Your account has been deleted.",
@@ -1384,7 +1397,25 @@
     "howOutTitle": "How to use it",
     "howOut1": "Pay for an order at checkout: tick “Use wallet balance”. The rider collects the rest in cash.",
     "howOut2": "Withdraw to JazzCash, Easypaisa or a bank account, from {amount}.",
-    "noTopUp": "Adding money to the wallet isn't available yet: Solangi works with cash on delivery for now."
+    "noTopUp": "Adding money to the wallet isn't available yet: Solangi works with cash on delivery for now.",
+    "addMoney": "Add money",
+    "soon": "Soon",
+    "addMoneySoon": "Adding money from JazzCash, Easypaisa or a bank is coming soon. For now Solangi works with cash on delivery; your wallet fills from refunds, rank rewards and Solangi credits.",
+    "refundBalance": "Refunds received",
+    "refundBalanceHint": "Money back from returns and cancelled orders",
+    "paidForOrders": "Paid for orders",
+    "paidForOrdersHint": "Wallet money used at checkout",
+    "withdrawnTotal": "Withdrawn",
+    "withdrawnTotalHint": "Sent to your JazzCash, Easypaisa or bank",
+    "tab": {
+      "all": "All",
+      "payments": "Payments",
+      "refunds": "Refunds",
+      "withdrawals": "Withdrawals"
+    },
+    "withdrawalsEmpty": "No withdrawals yet.",
+    "paymentsEmpty": "You haven't paid for an order from your wallet yet.",
+    "refundsEmpty": "No refunds yet."
   },
   "Rewards": {
     "title": "My SBI Coins",

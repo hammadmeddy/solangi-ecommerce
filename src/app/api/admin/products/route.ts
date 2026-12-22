@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { qtyRuleProblem } from "@/lib/qty";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk, productToDemo } from "@/lib/api-map";
 import { requireRoles } from "@/lib/api-auth";
@@ -12,6 +13,8 @@ const bodySchema = z.object({
   mode: z.enum(["retail", "wholesale", "used", "services"]).default("retail"),
   status: z.enum(["active", "draft", "out"]).default("active"),
   sellerName: z.string().max(80).optional(),
+  minQty: z.number().int().min(1).max(100_000).nullable().optional(),
+  maxQty: z.number().int().min(1).max(100_000).nullable().optional(),
 });
 
 export async function GET(req: Request) {
@@ -50,6 +53,10 @@ export async function POST(req: Request) {
   if (auth.error) return auth.error;
 
   const parsed = bodySchema.safeParse(await req.json());
+  if (parsed.success) {
+    const qtyProblem = qtyRuleProblem(parsed.data.minQty, parsed.data.maxQty);
+    if (qtyProblem) return jsonError(qtyProblem, 400);
+  }
   if (!parsed.success) return jsonError("Invalid product", 400);
 
   const category = await prisma.category.findUnique({
@@ -70,6 +77,8 @@ export async function POST(req: Request) {
       sellerName: parsed.data.sellerName?.trim() || "Solangi",
       mode: parsed.data.mode,
       status: parsed.data.status,
+      minQty: parsed.data.minQty ?? null,
+      maxQty: parsed.data.maxQty ?? null,
     },
     include: { category: true },
   });

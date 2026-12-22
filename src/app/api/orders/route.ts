@@ -93,6 +93,12 @@ export async function POST(req: Request) {
         if (!product || product.status !== "active") {
           throw new OrderError(`${product?.name ?? "A product"} is no longer available`);
         }
+        if (product.minQty && qty < product.minQty) {
+          throw new OrderError(`${product.name}: order at least ${product.minQty}`);
+        }
+        if (product.maxQty && qty > product.maxQty) {
+          throw new OrderError(`${product.name}: at most ${product.maxQty} per order`);
+        }
         if (product.stock < qty) {
           throw new OrderError(
             product.stock > 0

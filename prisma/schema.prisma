@@ -151,6 +151,8 @@ model Product {
   /// retail | wholesale | used | services
   mode          String      @default("retail")
   minQty        Int?
+  /// Most a customer can buy in one order (null = only stock limits it)
+  maxQty        Int?
   condition     String?
   serviceArea   String?
   imageUrl      String?

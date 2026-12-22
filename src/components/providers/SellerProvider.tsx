@@ -26,6 +26,8 @@ export type ListingInput = {
   categoryId: string;
   pricePkr: number;
   stock: number;
+  minQty?: number | null;
+  maxQty?: number | null;
   description: string;
   draft: boolean;
   imageDataUrl?: string;

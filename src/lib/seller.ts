@@ -34,6 +34,8 @@ export type SellerListing = {
   category: string;
   pricePkr: number;
   stock: number;
+  minQty: number | null;
+  maxQty: number | null;
   status: SellerListingStatus;
   description: string;
   imageUrl?: string | null;

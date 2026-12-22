@@ -73,6 +73,12 @@ Everyone except admins signs in with **mobile number or email + password**. The 
 6. Sign in as **Customer B** in the same browser. Customer A's items don't appear.
 7. Sign back in as Customer A. Customer A's cart is still there.
 
+### Quantity per order
+
+1. Product page: a − / + picker sets the quantity (starts at the product's minimum). Add to cart adds that many.
+2. Admin → Products (or Seller → Listings): set Minimum per order 2 and Maximum per order 3 on a product. A maximum below the minimum is refused.
+3. The product page and cart picker stay between 2 and 3 (and never above stock). Ordering 1 or 4 through the API is refused with a clear message.
+
 ## 5. Wishlist
 
 1. While signed out, tap the heart on a product card. It fills in and the wishlist count in the header goes up.
@@ -145,7 +151,7 @@ Admins sign in with a **password**. Email codes don't work for admin accounts.
 
 ## 12. Wallet and withdrawals
 
-1. Account → Wallet explains how money comes in (refunds, rank rewards, Solangi credits) and how to use it; adding money isn't offered (cash on delivery only). Admin → Wallets → Balances: find Customer A and credit Rs 1,000 with a reason. Customer A's Account → Wallet shows the new balance, with the reason in the history.
+1. Account → Wallet explains how money comes in (refunds, rank rewards, Solangi credits) and how to use it. "Add money" shows "Soon" and only explains why (cash on delivery only). Under the balance: Refunds received, Paid for orders, Withdrawn. History has tabs All · Payments · Refunds · Withdrawals. Admin → Wallets → Balances: find Customer A and credit Rs 1,000 with a reason. Customer A's Account → Wallet shows the new balance, with the reason in the history.
 2. At checkout, tick "Use my wallet balance". The wallet pays all or part of the order and any remainder stays cash on delivery. Cancel that order: the wallet amount comes back.
 3. Request a withdrawal below Rs 500. It's refused (the minimum is an admin setting).
 4. Request a withdrawal of Rs 500 to JazzCash, Easypaisa or a bank IBAN. The money leaves the balance right away, and a second withdrawal can't be requested while this one is open.

@@ -14,6 +14,8 @@ type AdminProduct = {
   categoryId: string;
   pricePkr: number;
   stock: number;
+  minQty?: number;
+  maxQty?: number;
   status: string;
   mode: string;
   description: string;
@@ -25,6 +27,8 @@ const emptyForm = {
   categoryId: "fashion",
   pricePkr: 1000,
   stock: 10,
+  minQty: "" as number | "",
+  maxQty: "" as number | "",
   status: "active",
   mode: "retail",
   description: "",
@@ -53,11 +57,12 @@ export function AdminProducts() {
     e.preventDefault();
     setSaving(true);
     setError("");
+    const body = { ...form, minQty: form.minQty === "" ? null : form.minQty, maxQty: form.maxQty === "" ? null : form.maxQty };
     try {
       if (editingId) {
-        await apiSend("PATCH", `/api/admin/products/${editingId}`, form);
+        await apiSend("PATCH", `/api/admin/products/${editingId}`, body);
       } else {
-        await apiSend("POST", "/api/admin/products", form);
+        await apiSend("POST", "/api/admin/products", body);
       }
       setForm(emptyForm);
       setEditingId(null);
@@ -119,6 +124,28 @@ export function AdminProducts() {
             className="rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm"
             aria-label={t("stock")}
           />
+          <label className="grid gap-1 text-xs font-medium">
+            {t("minQty")}
+            <input
+              type="number"
+              min={1}
+              placeholder="1"
+              value={form.minQty}
+              onChange={(e) => setForm({ ...form, minQty: e.target.value ? Math.max(1, Number(e.target.value)) : "" })}
+              className="rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm"
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-medium">
+            {t("maxQty")}
+            <input
+              type="number"
+              min={1}
+              placeholder={t("maxQtyNone")}
+              value={form.maxQty}
+              onChange={(e) => setForm({ ...form, maxQty: e.target.value ? Math.max(1, Number(e.target.value)) : "" })}
+              className="rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm"
+            />
+          </label>
           <UiDropdown
             variant="field"
             ariaLabel={t("status")}
@@ -173,6 +200,8 @@ export function AdminProducts() {
                     categoryId: product.categoryId,
                     pricePkr: product.pricePkr,
                     stock: product.stock,
+                    minQty: product.minQty ?? "",
+                    maxQty: product.maxQty ?? "",
                     status: product.status,
                     mode: product.mode,
                     description: product.description,

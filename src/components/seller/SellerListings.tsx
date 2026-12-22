@@ -27,6 +27,8 @@ function toDraft(item: SellerListing): Draft {
     categoryId: item.categoryId,
     pricePkr: item.pricePkr,
     stock: item.stock,
+    minQty: item.minQty,
+    maxQty: item.maxQty,
     description: item.description,
     imageUrl: item.imageUrl,
     status: item.status,
@@ -87,6 +89,8 @@ export function SellerListings() {
         categoryId: editing.categoryId,
         pricePkr: editing.pricePkr,
         stock: editing.stock,
+        minQty: editing.minQty ?? null,
+        maxQty: editing.maxQty ?? null,
         description: editing.description.trim(),
         imageDataUrl: editing.imageDataUrl,
         draft,
@@ -175,7 +179,24 @@ export function SellerListings() {
                   value={editing.stock}
                   onChange={(e) => setEditing({ ...editing, stock: Number(e.target.value) || 0 })}
                 />
+                <AuthField
+                  label={t("minQty")}
+                  type="number"
+                  min={1}
+                  placeholder="1"
+                  value={editing.minQty ?? ""}
+                  onChange={(e) => setEditing({ ...editing, minQty: e.target.value ? Math.max(1, Number(e.target.value)) : null })}
+                />
+                <AuthField
+                  label={t("maxQty")}
+                  type="number"
+                  min={1}
+                  placeholder={t("maxQtyNone")}
+                  value={editing.maxQty ?? ""}
+                  onChange={(e) => setEditing({ ...editing, maxQty: e.target.value ? Math.max(1, Number(e.target.value)) : null })}
+                />
               </div>
+              <p className="-mt-1 text-xs text-[var(--muted)]">{t("qtyRulesHint")}</p>
               <label className="grid gap-1.5 text-sm">
                 <span className="font-medium">{t("description")}</span>
                 <textarea

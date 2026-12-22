@@ -15,6 +15,9 @@ export type DemoProduct = {
   /** Defaults to retail when omitted. */
   mode?: ModeId;
   minQty?: number;
+  maxQty?: number;
+  /** Units left; the quantity picker never goes above it */
+  stock?: number;
   condition?: string;
   serviceArea?: string;
   imageUrl?: string;
